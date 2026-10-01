@@ -1,6 +1,12 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+/* import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import apiService from '../services/api';
 import { useAuth } from './AuthContext';
+
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  if (h.length < 6) return null;
+  return `${parseInt(h.substring(0,2), 16)}, ${parseInt(h.substring(2,4), 16)}, ${parseInt(h.substring(4,6), 16)}`;
+}
 
 const EntrepriseContext = createContext();
 
@@ -20,7 +26,7 @@ export const EntrepriseProvider = ({ children }) => {
     setLoading(true);
     try {
       const data = await apiService.getCasas();
-      setEntreprises(data || []);
+      setEntreprises(data?.content || data || []);
     } catch (error) {
       console.error('Erreur chargement entreprises:', error);
     } finally {
@@ -54,6 +60,23 @@ export const EntrepriseProvider = ({ children }) => {
     }
   }, [isAuthenticated, user]);
 
+  // Appliquer le thème de l'entreprise sur le document
+  const applyTheme = useCallback(() => {
+    const root = document.documentElement;
+    const c1 = entrepriseActuelle?.config?.couleurPrincipale || '#1C3FAA';
+    const c2 = entrepriseActuelle?.config?.couleurSecondaire || '#172E7C';
+    root.style.setProperty('--color-theme-1', c1);
+    root.style.setProperty('--color-theme-2', c2);
+    const rgb1 = hexToRgb(c1);
+    const rgb2 = hexToRgb(c2);
+    if (rgb1) root.style.setProperty('--color-theme-1-rgb', rgb1);
+    if (rgb2) root.style.setProperty('--color-theme-2-rgb', rgb2);
+  }, [entrepriseActuelle]);
+
+  useEffect(() => {
+    applyTheme();
+  }, [applyTheme]);
+
   return (
     <EntrepriseContext.Provider value={{
       entrepriseActuelle,
@@ -67,4 +90,4 @@ export const EntrepriseProvider = ({ children }) => {
   );
 };
 
-export default EntrepriseContext;
+export default EntrepriseContext; */

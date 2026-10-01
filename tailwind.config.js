@@ -7,8 +7,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        'theme-1': '#1C3FAA',
-        'theme-2': '#172E7C',
+        'theme-1': 'var(--color-theme-1, #1C3FAA)',
+        'theme-2': 'var(--color-theme-2, #172E7C)',
         'theme-3': '#1a3175',
         'theme-6': '#D32929',
         'theme-7': '#a82626',

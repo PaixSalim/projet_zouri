@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+/* import React, { useEffect, useState } from 'react';
 import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react';
 
 const ICONS = {
@@ -65,3 +65,4 @@ const Toast = ({ toasts, onRemove }) => {
 };
 
 export default Toast;
+ */

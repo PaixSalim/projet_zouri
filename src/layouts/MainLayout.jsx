@@ -1,4 +1,4 @@
-import React from 'react';
+/* import React from 'react';
 import { Outlet } from 'react-router-dom';
 import SideNav from '../components/layout/SideNav';
 import TopBar from '../components/layout/TopBar';
@@ -18,3 +18,4 @@ const MainLayout = ({ children }) => {
 };
 
 export default MainLayout;
+ */

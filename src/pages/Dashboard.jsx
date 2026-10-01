@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+/* import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntreprise } from '../contexts/EntrepriseContext';
 import { useCasa } from '../hooks/useCasa';
 import apiService from '../services/api';
 
-const StatCard = ({ icon, color, count, label, loading }) => (
+const StatCard = ({ icon, color, count, label, loading, prefix, suffix }) => (
   <div className="col-span-12 sm:col-span-6 xl:col-span-3 intro-y">
     <div className="report-box zoom-in">
       <div className="box p-5">
@@ -13,7 +13,7 @@ const StatCard = ({ icon, color, count, label, loading }) => (
           <i data-feather={icon} className={`report-box__icon ${color}`}></i>
         </div>
         <div className="text-3xl font-bold leading-8 mt-6">
-          {loading ? <span className="animate-pulse">...</span> : count}
+          {loading ? <span className="animate-pulse">...</span> : <>{prefix}{count}{suffix}</>}
         </div>
         <div className="text-base text-slate-500 mt-1">{label}</div>
       </div>
@@ -21,53 +21,26 @@ const StatCard = ({ icon, color, count, label, loading }) => (
   </div>
 );
 
+const formatCurrency = (val) => {
+  if (val === null || val === undefined || val === '—') return '—';
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', minimumFractionDigits: 0 }).format(val);
+};
+
 const Dashboard = () => {
   const { user, isSuperAdmin } = useAuth();
   const { entrepriseActuelle, entreprises } = useEntreprise();
   const { casaId } = useCasa();
   const navigate = useNavigate();
-  const [counts, setCounts] = useState({});
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const results = await Promise.allSettled([
-          apiService.getUsers(),
-          apiService.getRoles(),
-          apiService.getCasas(),
-          apiService.getClients(),
-          apiService.getFournisseurs(),
-          apiService.getProduits(),
-          apiService.getEmployes(),
-          apiService.getVentes(),
-        ]);
-
-        const [users, roles, casas, clients, fournisseurs, produits, employes, ventes] = results;
-
-        // Filtre par casa pour les admins casa
-        const filterByCasa = (list) => {
-          if (!list || list.status !== 'fulfilled' || !list.value) return '—';
-          const data = list.value;
-          if (isSuperAdmin() || !casaId) return data.length;
-          return data.filter(item =>
-            item.casaDTO?.id === casaId ||
-            item.casa?.id === casaId ||
-            item.casaId === casaId
-          ).length;
-        };
-
-        setCounts({
-          users:        users.status === 'fulfilled'  ? (users.value?.length ?? 0) : '—',
-          roles:        roles.status === 'fulfilled'  ? (roles.value?.length ?? 0) : '—',
-          casas:        casas.status === 'fulfilled'  ? (casas.value?.length ?? 0) : '—',
-          clients:      filterByCasa(clients),
-          fournisseurs: filterByCasa(fournisseurs),
-          produits:     filterByCasa(produits),
-          employes:     filterByCasa(employes),
-          ventes:       filterByCasa(ventes),
-        });
+        const params = casaId ? `?casaId=${casaId}` : '';
+        const result = await apiService.getDashboard(params);
+        setData(result);
       } catch (e) {
         console.error('Erreur chargement dashboard:', e);
       } finally {
@@ -77,17 +50,23 @@ const Dashboard = () => {
     load();
   }, [casaId]);
 
-  // Initialiser feather icons après le rendu
   useEffect(() => {
     if (window.feather) window.feather.replace();
   });
 
   const entrepriseCourante = entrepriseActuelle || (isSuperAdmin() ? null : user?.casa);
 
+  const badgeClass = (statut) => {
+    switch (statut) {
+      case 'PAYEE': return 'text-success';
+      case 'ANNULEE': return 'text-danger';
+      default: return 'text-warning';
+    }
+  };
+
   return (
     <div className="grid grid-cols-12 gap-6">
 
-      {/* Header */}
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
           <h2 className="text-lg font-medium truncate mr-5">Tableau de Bord</h2>
@@ -99,7 +78,6 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Carte entreprise actuelle */}
       {entrepriseCourante && (
         <div className="col-span-12 intro-y">
           <div className="box p-5">
@@ -126,7 +104,6 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* SuperAdmin : sélecteur d'entreprise */}
       {isSuperAdmin() && !entrepriseCourante && entreprises.length > 0 && (
         <div className="col-span-12 intro-y">
           <div className="box p-5 border-l-4 border-theme-1">
@@ -143,44 +120,79 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* Section Administration */}
       <div className="col-span-12 mt-2">
         <div className="intro-y flex items-center h-10">
-          <h2 className="text-lg font-medium truncate mr-5">Administration</h2>
+          <h2 className="text-lg font-medium truncate mr-5">Vue d'ensemble</h2>
         </div>
         <div className="grid grid-cols-12 gap-6 mt-5">
-          <StatCard icon="users"  color="text-theme-1"  count={counts.users}  label="Utilisateurs" loading={loading} />
-          <StatCard icon="shield" color="text-theme-9"  count={counts.roles}  label="Rôles"        loading={loading} />
-          {isSuperAdmin() && (
-            <StatCard icon="home" color="text-theme-6" count={counts.casas}  label="Entreprises"  loading={loading} />
+          <StatCard icon="user"    color="text-theme-3"  count={data?.clientsCount}      label="Clients"        loading={loading} />
+          <StatCard icon="truck"   color="text-theme-11" count={data?.fournisseursCount} label="Fournisseurs"   loading={loading} />
+          <StatCard icon="package" color="text-theme-12" count={data?.produitsCount}     label="Produits"       loading={loading} />
+          <StatCard icon="briefcase" color="text-purple-500" count={data?.employesCount} label="Employés"       loading={loading} />
+          <StatCard icon="file-text" color="text-theme-9" count={data?.ventesCount}      label="Ventes"         loading={loading} />
+          <StatCard icon="users"  color="text-theme-1"  count={data?.utilisateursCount}  label="Utilisateurs"   loading={loading} />
+        </div>
+      </div>
+
+      <div className="col-span-12 mt-2">
+        <div className="intro-y flex items-center h-10">
+          <h2 className="text-lg font-medium truncate mr-5">Finances</h2>
+        </div>
+        <div className="grid grid-cols-12 gap-6 mt-5">
+          <StatCard icon="dollar-sign" color="text-theme-9"  count={formatCurrency(data?.chiffreAffairesTotal)} label="Chiffre d'affaires total" loading={loading} />
+          <StatCard icon="trending-up" color="text-theme-1"  count={formatCurrency(data?.chiffreAffairesMois)}  label="CA de ce mois"           loading={loading} />
+          <StatCard icon="shopping-cart" color="text-theme-3" count={data?.ventesMoisCount}                      label="Ventes ce mois"          loading={loading} />
+        </div>
+      </div>
+
+      <div className="col-span-12 mt-2">
+        <div className="intro-y flex items-center h-10">
+          <h2 className="text-lg font-medium truncate mr-5">Alertes</h2>
+        </div>
+        <div className="grid grid-cols-12 gap-6 mt-5">
+          <StatCard icon="alert-triangle" color={data?.produitsEnAlerte > 0 ? "text-danger" : "text-theme-12"} count={data?.produitsEnAlerte} label="Produits en alerte stock" loading={loading} />
+          <StatCard icon="clock" color={data?.commandesEnAttente > 0 ? "text-warning" : "text-theme-12"}       count={data?.commandesEnAttente} label="Commandes en attente"    loading={loading} />
+        </div>
+      </div>
+
+      <div className="col-span-12 mt-2">
+        <div className="intro-y flex items-center h-10">
+          <h2 className="text-lg font-medium truncate mr-5">Dernières Ventes</h2>
+        </div>
+        <div className="col-span-12 intro-y mt-5 overflow-x-auto">
+          {loading ? (
+            <div className="box p-5 text-center text-slate-400 animate-pulse">Chargement...</div>
+          ) : !data?.dernieresVentes?.length ? (
+            <div className="box p-5 text-center text-slate-400">Aucune vente récente</div>
+          ) : (
+            <table className="table table-report">
+              <thead>
+                <tr>
+                  <th className="whitespace-nowrap">Code</th>
+                  <th className="whitespace-nowrap">Date</th>
+                  <th className="whitespace-nowrap">Client</th>
+                  <th className="whitespace-nowrap text-right">Montant</th>
+                  <th className="whitespace-nowrap text-center">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.dernieresVentes.map(v => (
+                  <tr key={v.id} className="intro-x">
+                    <td className="font-medium whitespace-nowrap">{v.codeVente}</td>
+                    <td className="whitespace-nowrap">{new Date(v.dateVente).toLocaleDateString('fr-FR')}</td>
+                    <td className="whitespace-nowrap">{v.client || '—'}</td>
+                    <td className="text-right whitespace-nowrap">{formatCurrency(v.montantTotal)}</td>
+                    <td className="text-center whitespace-nowrap">
+                      <span className={`text-xs font-medium ${badgeClass(v.statut)}`}>{v.statut}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       </div>
 
-      {/* Section Gestion Commerciale */}
-      <div className="col-span-12 mt-2">
-        <div className="intro-y flex items-center h-10">
-          <h2 className="text-lg font-medium truncate mr-5">Gestion Commerciale</h2>
-        </div>
-        <div className="grid grid-cols-12 gap-6 mt-5">
-          <StatCard icon="user"    color="text-theme-3"  count={counts.clients}      label="Clients"      loading={loading} />
-          <StatCard icon="truck"   color="text-theme-11" count={counts.fournisseurs} label="Fournisseurs" loading={loading} />
-          <StatCard icon="package" color="text-theme-12" count={counts.produits}     label="Produits"     loading={loading} />
-          <StatCard icon="file-text" color="text-theme-9" count={counts.ventes}      label="Ventes"       loading={loading} />
-        </div>
-      </div>
-
-      {/* Section RH */}
-      <div className="col-span-12 mt-2">
-        <div className="intro-y flex items-center h-10">
-          <h2 className="text-lg font-medium truncate mr-5">Ressources Humaines</h2>
-        </div>
-        <div className="grid grid-cols-12 gap-6 mt-5">
-          <StatCard icon="briefcase" color="text-purple-500" count={counts.employes} label="Employés" loading={loading} />
-        </div>
-      </div>
-
-      {/* Actions Rapides */}
       <div className="col-span-12 mt-2">
         <div className="intro-y flex items-center h-10">
           <h2 className="text-lg font-medium truncate mr-5">Actions Rapides</h2>
@@ -210,3 +222,4 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
+ */

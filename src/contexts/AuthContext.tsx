@@ -1,0 +1,581 @@
+import React, {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useState,
+    ReactNode,
+} from 'react';
+
+import apiService from '../services/apiService';
+
+import type {
+    UtilisateurDTO,
+} from '../pages/users/types/user';
+import type { Casa } from '../pages/tenants/types/casa';
+
+/* ============================================================
+ * AUTH USER
+ * ============================================================ */
+
+export interface AuthUser {
+    id: number;
+    nom?: string | null;
+    username: string;
+    email: string;
+    tel?: string | null;
+    poste?: string | null;
+
+    superAdmin: boolean;
+    actif: boolean;
+
+    casaId: number | null;
+    codeCasa: string | null;
+    casa?: Casa | null;
+
+    roles: string[];
+    permissions: string[];
+
+    avatar?: string | null;
+    photoUrl?: string | null;
+}
+
+/* ============================================================
+ * LOGIN
+ * ============================================================ */
+
+export interface LoginCredentials {
+    identifiant: string;
+    password: string;
+}
+
+export interface LoginResult {
+    success: boolean;
+    user?: AuthUser;
+    message?: string;
+}
+
+/* ============================================================
+ * CONTEXT
+ * ============================================================ */
+
+interface AuthContextType {
+    user: AuthUser | null;
+
+    loading: boolean;
+    isAuthenticated: boolean;
+
+    login: (credentials: LoginCredentials) => Promise<LoginResult>;
+
+    logout: () => Promise<void>;
+
+    hasPermission: (permission: string) => boolean;
+
+    hasRole: (role: string) => boolean;
+
+    isSuperAdmin: () => boolean;
+
+    isAdminCasa: () => boolean;
+
+    getUserCasa: () => {
+        id: number;
+        code: string | null;
+    } | null;
+}
+
+const AuthContext =
+    createContext<AuthContextType | undefined>(
+        undefined
+    );
+
+/* ============================================================
+ * HOOK
+ * ============================================================ */
+
+export const useAuth = (): AuthContextType => {
+
+    const context = useContext(AuthContext);
+
+    if (!context) {
+        throw new Error(
+            'useAuth must be used within an AuthProvider'
+        );
+    }
+
+    return context;
+};
+
+/* ============================================================
+ * JWT
+ * ============================================================ */
+
+interface JwtPayload {
+    sub?: string;
+    exp?: number;
+    iat?: number;
+    [key: string]: unknown;
+}
+
+function decodeJwt(token: string): JwtPayload | null {
+
+    try {
+
+        const parts = token.split('.');
+
+        if (parts.length !== 3) {
+            return null;
+        }
+
+        const payload = parts[1]
+                .replace(/-/g, '+')
+                .replace(/_/g, '/');
+
+        const padded = payload.padEnd(
+                payload.length +
+                    (4 - (payload.length % 4)) % 4,
+                '='
+            );
+
+        return JSON.parse(
+            atob(padded)
+        ) as JwtPayload;
+
+    } catch (error) {
+
+        console.error(
+            'Erreur décodage JWT:',
+            error
+        );
+
+        return null;
+    }
+}
+
+/* ============================================================
+ * DTO → AUTH USER
+ * ============================================================ */
+
+function buildUserFromProfile(
+    profile: UtilisateurDTO
+): AuthUser {
+
+    const permissions =
+        profile.permissions ?? [];
+
+    const roles =
+        profile.roles
+            ?.map(
+                (role) =>
+                    role.libelleRole
+            )
+            .filter(Boolean) ?? [];
+
+    return {
+
+        id: profile.id,
+
+        nom: profile.nom,
+        username: profile.username,
+        email: profile.email,
+
+        tel: profile.tel,
+        poste: profile.poste,
+
+        superAdmin: profile.superAdmin === true,
+
+        actif: profile.actif === true,
+
+        casaId: profile.casaId ?? null,
+
+        codeCasa:profile.codeCasa ?? null,
+
+        casa: profile.casa ?? null,
+
+        roles,permissions,
+
+        avatar: profile.avatar ?? null,
+
+        photoUrl: profile.photoUrl ?? null,
+    };
+}
+
+/* ============================================================
+ * PROVIDER
+ * ============================================================ */
+
+interface AuthProviderProps {
+    children: ReactNode;
+}
+
+export const AuthProvider: React.FC<
+    AuthProviderProps
+> = ({ children }) => {
+
+    const [user, setUser] =
+        useState<AuthUser | null>(null);
+
+    const [loading, setLoading] = useState(true);
+
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+    /* ========================================================
+     * CURRENT USER
+     * ======================================================== */
+
+    const loadCurrentUser =
+        useCallback(async () => {
+
+            const profile =
+                await apiService.getCurrentUser<UtilisateurDTO>();
+
+            if (!profile) {
+                throw new Error(
+                    'Profil utilisateur introuvable'
+                );
+            }
+
+            return buildUserFromProfile(
+                profile
+            );
+
+        }, []);
+
+    /* ========================================================
+     * CLEAR SESSION
+     * ======================================================== */
+
+    const clearSession =
+        useCallback(() => {
+
+            apiService.setToken(null);
+
+            localStorage.removeItem(
+                'refresh_token'
+            );
+
+            setUser(null);
+            setIsAuthenticated(false);
+
+        }, []);
+
+    /* ========================================================
+     * INIT
+     * ======================================================== */
+
+    useEffect(() => {
+
+        let mounted = true;
+
+        const init =
+            async () => {
+
+                try {
+
+                    const token = localStorage.getItem('token');
+                    console.log("Tokenh:", token)
+
+                    if (!token) {
+                        return;
+                    }
+
+                    const decoded =
+                        decodeJwt(token);
+
+                    if (
+                        !decoded ||
+                        !decoded.exp ||
+                        decoded.exp * 1000 <=
+                            Date.now()
+                    ) {
+                        clearSession();
+                        return;
+                    }
+
+                    apiService.setToken(
+                        token
+                    );
+
+                    const userData =
+                        await loadCurrentUser();
+
+                    if (!mounted) {
+                        return;
+                    }
+
+                    setUser(userData);
+                    setIsAuthenticated(true);
+
+                } catch (error) {
+
+                    console.error(
+                        'Erreur chargement profil:',
+                        error
+                    );
+
+                    if (mounted) {
+                        clearSession();
+                    }
+
+                } finally {
+
+                    if (mounted) {
+                        setLoading(false);
+                    }
+                }
+            };
+
+        init();
+
+        return () => {
+            mounted = false;
+        };
+
+    }, [
+        clearSession,
+        loadCurrentUser,
+    ]);
+
+    /* ========================================================
+     * LOGIN
+     * ======================================================== */
+
+    const login =
+        useCallback(
+            async (
+                credentials: LoginCredentials
+            ): Promise<LoginResult> => {
+
+                try {
+
+                    const data =
+                        await apiService.login(
+                            credentials
+                        );
+
+                    if (
+                        !data?.access_token
+                    ) {
+                        return {
+                            success: false,
+                            message:
+                                'Token d’accès manquant.',
+                        };
+                    }
+
+                    const decoded =
+                        decodeJwt(
+                            data.access_token
+                        );
+
+                    if (!decoded) {
+                        return {
+                            success: false,
+                            message:
+                                'Token JWT invalide.',
+                        };
+                    }
+
+                    const userData =
+                        await loadCurrentUser();
+
+                    setUser(userData);
+                    setIsAuthenticated(true);
+
+                    return {
+                        success: true,
+                        user: userData,
+                    };
+
+                } catch (error: unknown) {
+
+                    console.error(
+                        'Erreur de connexion:',
+                        error
+                    );
+
+                    clearSession();
+
+                    return {
+                        success: false,
+                        message:
+                            error instanceof Error
+                                ? error.message
+                                : 'Erreur de connexion.',
+                    };
+                }
+            },
+            [
+                clearSession,
+                loadCurrentUser,
+            ]
+        );
+
+    /* ========================================================
+     * LOGOUT
+     * ======================================================== */
+
+    const logout =
+        useCallback(
+            async () => {
+
+                try {
+                    await apiService.logout();
+                } catch (error) {
+                    console.warn(
+                        'Erreur logout serveur:',
+                        error
+                    );
+                } finally {
+                    clearSession();
+                }
+
+            },
+            [clearSession]
+        );
+
+    /* ========================================================
+     * SUPER ADMIN
+     * ======================================================== */
+
+    const isSuperAdmin =
+        useCallback(() => {
+
+            if (!user) {
+                return false;
+            }
+
+            return (
+                user.superAdmin === true ||
+                user.roles.includes(
+                    'SUPERADMIN'
+                ) ||
+                user.roles.includes(
+                    'SUPER_ADMIN'
+                )
+            );
+
+        }, [user]);
+
+    /* ========================================================
+     * PERMISSION
+     * ======================================================== */
+
+    const hasPermission =
+        useCallback(
+            (
+                permission: string
+            ) => {
+
+                if (!user) {
+                    return false;
+                }
+
+                if (isSuperAdmin()) {
+                    return true;
+                }
+
+                return user.permissions.includes(
+                    permission
+                );
+            },
+            [
+                user,
+                isSuperAdmin,
+            ]
+        );
+
+    /* ========================================================
+     * ROLE
+     * ======================================================== */
+
+    const hasRole =
+        useCallback(
+            (
+                role: string
+            ) => {
+
+                if (!user) {
+                    return false;
+                }
+
+                if (isSuperAdmin()) {
+                    return true;
+                }
+
+                return user.roles.includes(
+                    role
+                );
+            },
+            [
+                user,
+                isSuperAdmin,
+            ]
+        );
+
+    /* ========================================================
+     * ADMIN CASA
+     * ======================================================== */
+
+    const isAdminCasa =
+        useCallback(() => {
+
+            return (
+                user?.casaId != null &&
+                !isSuperAdmin()
+            );
+
+        }, [
+            user,
+            isSuperAdmin,
+        ]);
+
+    /* ========================================================
+     * USER CASA
+     * ======================================================== */
+
+    const getUserCasa =
+        useCallback(() => {
+
+            if (
+                user?.casaId == null
+            ) {
+                return null;
+            }
+
+            return {
+                id: user.casaId,
+                code: user.codeCasa,
+            };
+
+        }, [user]);
+
+    /* ========================================================
+     * CONTEXT
+     * ======================================================== */
+
+    const value: AuthContextType = {
+        user,
+        loading,
+        isAuthenticated,
+
+        login,
+        logout,
+
+        hasPermission,
+        hasRole,
+
+        isSuperAdmin,
+        isAdminCasa,
+        getUserCasa,
+    };
+
+    return (
+        <AuthContext.Provider
+            value={value}
+        >
+            {children}
+        </AuthContext.Provider>
+    );
+};
+
+export default AuthContext;

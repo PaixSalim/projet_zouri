@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+/* import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { useEntreprise } from '../../contexts/EntrepriseContext'
+import { useCasa } from '../../contexts/CasaContext'
+import apiService from '../../services/api'
 import { Search, Bell, ChevronRight, User, Settings, HelpCircle, LogOut, ShoppingCart, Building } from 'lucide-react'
 
 const breadcrumbMap = {
@@ -37,8 +38,10 @@ export default function TopBar() {
   const location  = useLocation()
   const navigate  = useNavigate()
   const { user, logout, isSuperAdmin } = useAuth()
-  const { entrepriseActuelle, entreprises, changerEntreprise } = useEntreprise()
-
+  const { casa, casaId, setCasa, setCasaId } = useCasa()
+  const [casas, setCasas] = useState([])
+  const superAdmin = isSuperAdmin()
+  
   const [notifOpen,   setNotifOpen]   = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
 
@@ -48,6 +51,30 @@ export default function TopBar() {
   useClickOutside(notifRef,   () => setNotifOpen(false))
   useClickOutside(accountRef, () => setAccountOpen(false))
 
+  useEffect(() => {
+    if (!user || !superAdmin) return
+
+    apiService.getCasas()
+      .then(data => {
+        const loadedCasas = data?.content || data || []
+        setCasas(loadedCasas)
+        if (!casa && casaId) {
+          const selectedCasa = loadedCasas.find(item => item.id === casaId)
+          if (selectedCasa) setCasa(selectedCasa)
+        }
+      })
+      .catch(() => setCasas([]))
+  }, [user, casaId, superAdmin, setCasa])
+
+  useEffect(() => {
+    if (!user || superAdmin || casa || !user.casa) return
+
+    if (user.casa) {
+      setCasaId(user.casa.id)
+      setCasa(user.casa)
+    }
+  }, [user, casa, superAdmin, setCasa, setCasaId])
+
   const crumbs = breadcrumbMap[location.pathname] || ['Application', 'Page']
 
   const handleLogout = () => {
@@ -55,43 +82,52 @@ export default function TopBar() {
     navigate('/login')
   }
 
-  const entrepriseName = entrepriseActuelle?.intituleCasa
-    || entrepriseActuelle?.nom
+  const casaName = casa?.intituleCasa
+    || casa?.nom
     || (user?.superAdmin ? 'Super Admin' : 'Admin')
 
   return (
     <div className="top-bar">
 
-      {/* Breadcrumb */}
       <div className="-intro-x breadcrumb mr-auto hidden sm:flex">
         <span className="text-gray-500">{crumbs[0]}</span>
         <ChevronRight className="breadcrumb__icon" />
         <span className="breadcrumb--active">{crumbs[1]}</span>
       </div>
 
-      {/* Sélecteur entreprise — SuperAdmin uniquement */}
       {isSuperAdmin() && (
         <div className="intro-x mr-4 sm:mr-6 flex items-center gap-2">
           <Building className="w-4 h-4 text-gray-400 flex-none" />
           <select
             className="input text-sm py-1 px-2 border border-gray-200 rounded-lg bg-white min-w-[160px] max-w-[200px]"
-            value={entrepriseActuelle?.id || ''}
+            value={casaId || ''}
             onChange={e => {
-              const found = entreprises.find(c => c.id === Number(e.target.value));
-              changerEntreprise(found || null);
+              const found = casas.find(c => c.id === Number(e.target.value));
+              if (found) {
+                setCasaId(found.id);
+                setCasa(found);
+              } else {
+                setCasaId(null);
+                setCasa(null);
+              }
+
             }}
+            
           >
             <option value="">-- Toutes les entreprises --</option>
-            {entreprises.map(e => (
-              <option key={e.id} value={e.id}>
-                {e.intituleCasa || e.nom}
-              </option>
-            ))}
+  {Array.isArray(casas)
+  ? casas.map(e => (
+      <option key={e.id} value={e.id}>
+        {e.intituleCasa || e.nom}
+      </option>
+    ))
+  : null
+}
+
           </select>
         </div>
       )}
 
-      {/* Search */}
       <div className="intro-x relative mr-3 sm:mr-6">
         <div className="search hidden sm:block">
           <Search className="search__icon" />
@@ -99,7 +135,6 @@ export default function TopBar() {
         </div>
       </div>
 
-      {/* Notifications */}
       <div className="intro-x relative mr-4 sm:mr-6" ref={notifRef}>
         <button
           className="notification notification--bullet"
@@ -131,7 +166,6 @@ export default function TopBar() {
         )}
       </div>
 
-      {/* Account */}
       <div className="intro-x relative" ref={accountRef}>
         <button
           className="w-8 h-8 rounded-full bg-theme-1 flex items-center justify-center text-white text-sm font-bold shadow-lg zoom-in"
@@ -143,13 +177,11 @@ export default function TopBar() {
         {accountOpen && (
           <div className="absolute top-12 right-0 w-56 z-50 intro-y">
             <div className="dropdown-box__content box">
-              {/* Header */}
               <div className="p-4 border-b border-gray-100 bg-theme-1 text-white rounded-t-xl">
                 <div className="font-medium truncate">{user?.nom || 'Utilisateur'}</div>
-                <div className="text-xs opacity-70 truncate">{entrepriseName}</div>
+                <div className="text-xs opacity-70 truncate">{casaName}</div>
               </div>
 
-              {/* Links */}
               <div className="p-2">
                 {[
                   { icon: <User className="w-4 h-4 mr-2" />,        label: 'Mon Profil',  to: '/profile' },
@@ -166,7 +198,6 @@ export default function TopBar() {
                 ))}
               </div>
 
-              {/* Logout */}
               <div className="p-2 border-t border-gray-100">
                 <button
                   onClick={handleLogout}
@@ -182,3 +213,4 @@ export default function TopBar() {
     </div>
   )
 }
+ */

@@ -1,4 +1,4 @@
-import React from 'react';
+/* import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 const ConfirmDialog = ({ isOpen, title, message, onConfirm, onCancel, confirmText = 'Supprimer', confirmClass = 'bg-red-500 hover:bg-red-600 text-white' }) => {
@@ -40,3 +40,4 @@ const ConfirmDialog = ({ isOpen, title, message, onConfirm, onCancel, confirmTex
 };
 
 export default ConfirmDialog;
+ */

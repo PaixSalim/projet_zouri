@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+/* import React, { useState, useEffect } from 'react';
 
 const Form = ({
   fields = [],
@@ -17,6 +17,8 @@ const Form = ({
 
   // Effet pour mettre à jour les données quand initialData change
   useEffect(() => {
+    // Autoriser setState synchronisé ici : initialData provient des props et doit remplacer l'état local
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFormData(initialData);
     setErrors({});
     setTouched({});
@@ -142,6 +144,33 @@ const Form = ({
         );
 
       case 'checkbox':
+        if (field.options) {
+          const selected = Array.isArray(value) ? value : [];
+          return (
+            <div>
+              <div className="grid grid-cols-1 gap-2">
+                {field.options.map(opt => (
+                  <label key={opt.value} className="flex items-center p-2 border border-slate-200 rounded hover:bg-slate-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      value={opt.value}
+                      checked={selected.includes(opt.value)}
+                      onChange={(e) => {
+                        const newVal = e.target.checked
+                          ? [...selected, opt.value]
+                          : selected.filter(v => v !== opt.value);
+                        handleChange(field.name, newVal);
+                      }}
+                      onBlur={() => handleBlur(field.name)}
+                      className="w-4 h-4 text-theme-1 border-slate-300 rounded focus:ring-theme-1"
+                    />
+                    <span className="ml-2 text-sm text-slate-600">{opt.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          );
+        }
         return (
           <div className="flex items-center">
             <input
@@ -160,8 +189,20 @@ const Form = ({
         return (
           <input
             type="date"
-            value={value ? new Date(value).toISOString().split('T')[0] : ''}
+            value={(() => { try { return value ? new Date(value).toISOString().split('T')[0] : ''; } catch { return ''; } })()}
             onChange={(e) => handleChange(field.name, e.target.value)}
+            onBlur={() => handleBlur(field.name)}
+            className={baseClasses}
+            disabled={field.disabled}
+          />
+        );
+
+      case 'file':
+        return (
+          <input
+            type="file"
+            accept={field.accept}
+            onChange={(e) => handleChange(field.name, e.target.files[0] || null)}
             onBlur={() => handleBlur(field.name)}
             className={baseClasses}
             disabled={field.disabled}
@@ -221,7 +262,6 @@ const Form = ({
           ))}
         </div>
 
-        {/* Actions */}
         <div className="flex items-center justify-end space-x-4 mt-8 pt-6 border-t border-slate-200/60">
           {onCancel && (
             <button
@@ -258,3 +298,4 @@ const Form = ({
 };
 
 export default Form;
+ */

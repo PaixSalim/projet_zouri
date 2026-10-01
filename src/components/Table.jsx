@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+/* import React, { useState, useEffect } from 'react';
 
 const Table = ({
   data = [],
@@ -9,6 +9,7 @@ const Table = ({
   onEdit,
   onDelete,
   onView,
+  customActions,
   pagination = false,
   pageSize = 10,
   searchable = false,
@@ -87,7 +88,6 @@ const Table = ({
 
   return (
     <div className={`intro-y box p-5 mt-5 ${className}`}>
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end xl:items-start mb-5">
         <h3 className="text-lg font-medium text-slate-700 mr-auto">{title}</h3>
         
@@ -107,7 +107,6 @@ const Table = ({
         )}
       </div>
 
-      {/* Table */}
       <div className="overflow-x-auto scrollbar-hidden">
         <table className="table table-report -mt-2">
           <thead>
@@ -182,6 +181,7 @@ const Table = ({
                             <i data-feather="trash-2" className="w-4 h-4 mr-1"></i> Supprimer
                           </button>
                         )}
+                        {customActions && customActions(item)}
                       </div>
                     </td>
                   )}
@@ -192,7 +192,6 @@ const Table = ({
         </table>
       </div>
 
-      {/* Pagination */}
       {pagination && totalPages > 1 && (
         <div className="intro-y flex flex-wrap sm:flex-row sm:flex-nowrap items-center mt-6">
           <nav className="w-full sm:w-auto sm:mr-auto">
@@ -239,3 +238,4 @@ const Table = ({
 };
 
 export default Table;
+ */

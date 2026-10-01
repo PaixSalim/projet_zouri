@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+/* import React, { useState } from 'react';
 import { useEntreprise } from '../contexts/EntrepriseContext';
 
 const EntrepriseSelector = () => {
@@ -11,7 +11,6 @@ const EntrepriseSelector = () => {
 
   return (
     <div className="relative">
-      {/* Bouton de sélection */}
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center space-x-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors w-full"
@@ -37,7 +36,6 @@ const EntrepriseSelector = () => {
         <i data-feather="chevron-down" className="w-3 h-3 text-slate-400 ml-auto"></i>
       </button>
 
-      {/* Dropdown des entreprises */}
       {isOpen && (
         <div className="absolute top-full left-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-100 z-50 overflow-hidden">
           <div className="p-3 border-b border-slate-50 bg-slate-50/50">
@@ -97,7 +95,6 @@ const EntrepriseSelector = () => {
         </div>
       )}
 
-      {/* Overlay pour fermer le dropdown */}
       {isOpen && (
         <div 
           className="fixed inset-0 z-40" 
@@ -109,3 +106,4 @@ const EntrepriseSelector = () => {
 };
 
 export default EntrepriseSelector;
+ */
