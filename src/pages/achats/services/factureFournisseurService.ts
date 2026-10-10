@@ -1,0 +1,37 @@
+import apiService from '../../../services/apiService';
+import type {
+  FactureFournisseurDTO,
+  FactureFournisseurRequest,
+} from '../types/achat';
+
+const ENDPOINT = '/facture-fournisseur';
+
+export const factureFournisseurService = {
+  async findAll(): Promise<FactureFournisseurDTO[]> {
+    return apiService.get<FactureFournisseurDTO[]>(ENDPOINT);
+  },
+
+  async findById(id: number): Promise<FactureFournisseurDTO> {
+    return apiService.get<FactureFournisseurDTO>(`${ENDPOINT}/${id}`);
+  },
+
+  async create(data: FactureFournisseurRequest): Promise<FactureFournisseurDTO> {
+    return apiService.post<FactureFournisseurDTO>(ENDPOINT, data);
+  },
+
+  async update(
+    id: number,
+    data: FactureFournisseurRequest
+  ): Promise<FactureFournisseurDTO> {
+    return apiService.patch<FactureFournisseurDTO>(
+      `${ENDPOINT}/${id}`,
+      data
+    );
+  },
+
+  async delete(id: number): Promise<void> {
+    return apiService.delete<void>(`${ENDPOINT}/${id}`);
+  },
+};
+
+export default factureFournisseurService;

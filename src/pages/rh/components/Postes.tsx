@@ -1,0 +1,268 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useToast } from '../../../contexts/ToastContext.tsx';
+import Table, { Column } from '../../../components/Table.tsx';
+import Form from '../../../components/Form.tsx';
+import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
+import posteService from '../services/posteService';
+import type { PosteDTO, PosteRequest } from '../types/rh';
+import type { FormField } from '../../../components/Form';
+
+interface PosteFormData {
+  id?: number;
+  designationPoste: string;
+  salaireMin: string;
+  salaireMax: string;
+}
+
+const usdCurrency = (value: unknown): string =>
+  new Intl.NumberFormat('fr-FR', {
+    style: 'currency',
+    currency: 'XOF',
+  }).format(Number(value) || 0);
+
+const Postes: React.FC = () => {
+  const toast = useToast();
+
+  const [postes, setPostes] = useState<PosteDTO[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<PosteFormData | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirm, setConfirm] = useState<{
+    open: boolean;
+    item: PosteDTO | null;
+  }>({ open: false, item: null });
+
+  const loadPostes = useCallback(async (): Promise<void> => {
+    setLoading(true);
+    try {
+      const data = await posteService.findAll();
+      setPostes(data || []);
+    } catch (error) {
+      console.error('Erreur chargement postes:', error);
+      toast.error('Impossible de charger les postes');
+      setPostes([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    loadPostes();
+  }, [loadPostes]);
+
+  const handleCreate = useCallback((): void => {
+    setEditing(null);
+    setShowForm(true);
+  }, []);
+
+  const handleEdit = useCallback((poste: PosteDTO): void => {
+    setEditing({
+      id: poste.id,
+      designationPoste: poste.designationPoste ?? '',
+      salaireMin:
+        poste.salaireMin !== undefined && poste.salaireMin !== null
+          ? String(poste.salaireMin)
+          : '',
+      salaireMax:
+        poste.salaireMax !== undefined && poste.salaireMax !== null
+          ? String(poste.salaireMax)
+          : '',
+    });
+    setShowForm(true);
+  }, []);
+
+  const handleDelete = useCallback((poste: PosteDTO): void => {
+    setConfirm({ open: true, item: poste });
+  }, []);
+
+  const handleConfirmDelete = useCallback(async (): Promise<void> => {
+    if (!confirm.item?.id) {
+      return;
+    }
+    try {
+      await posteService.delete(confirm.item.id);
+      toast.success('Poste supprimé');
+      await loadPostes();
+    } catch (error) {
+      console.error('Erreur suppression poste:', error);
+      toast.error('Erreur lors de la suppression');
+    } finally {
+      setConfirm({ open: false, item: null });
+    }
+  }, [confirm.item, loadPostes, toast]);
+
+  const handleFormSubmit = useCallback(
+    async (data: Record<string, unknown>): Promise<void> => {
+      const designationPoste =
+        typeof data.designationPoste === 'string'
+          ? data.designationPoste.trim()
+          : '';
+      if (!designationPoste) {
+        toast.error('La désignation du poste est obligatoire');
+        return;
+      }
+
+      const request: PosteRequest = {
+        designationPoste,
+        salaireMin:
+          data.salaireMin !== undefined && data.salaireMin !== null
+            ? Number(data.salaireMin) || 0
+            : undefined,
+        salaireMax:
+          data.salaireMax !== undefined && data.salaireMax !== null
+            ? Number(data.salaireMax) || 0
+            : undefined,
+      };
+
+      try {
+        setSubmitting(true);
+        if (editing?.id) {
+          const updateRequest: PosteRequest = {
+            designationPoste,
+            salaireMin:
+              request.salaireMin !== undefined && request.salaireMin !== 0
+                ? request.salaireMin
+                : undefined,
+            salaireMax:
+              request.salaireMax !== undefined && request.salaireMax !== 0
+                ? request.salaireMax
+                : undefined,
+          };
+          await posteService.update(editing.id, updateRequest);
+          toast.success('Poste mis à jour');
+        } else {
+          await posteService.create(request);
+          toast.success('Poste créé');
+        }
+        setShowForm(false);
+        setEditing(null);
+        await loadPostes();
+      } catch (error) {
+        console.error('Erreur enregistrement poste:', error);
+        toast.error('Erreur lors de l’enregistrement');
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [editing?.id, loadPostes, toast]
+  );
+
+  const handleFormCancel = useCallback((): void => {
+    setShowForm(false);
+    setEditing(null);
+  }, []);
+
+  const formFields: FormField[] = useMemo(
+    () => [
+      {
+        name: 'designationPoste',
+        label: 'Désignation',
+        type: 'text',
+        required: true,
+        placeholder: 'Ex : Commercial',
+      },
+      {
+        name: 'salaireMin',
+        label: 'Salaire min',
+        type: 'number',
+        required: false,
+        placeholder: '0',
+      },
+      {
+        name: 'salaireMax',
+        label: 'Salaire max',
+        type: 'number',
+        required: false,
+        placeholder: '0',
+      },
+    ],
+    []
+  );
+
+  const columns: Column<PosteDTO>[] = useMemo(
+    () => [
+      { key: 'id', title: 'ID', width: '70px' },
+      {
+        key: 'designationPoste',
+        title: 'Désignation',
+        width: '250px',
+        render: (value: unknown) => String(value ?? '-'),
+      },
+      {
+        key: 'salaireMin',
+        title: 'Salaire min',
+        width: '150px',
+        render: (value: unknown) => usdCurrency(value),
+      },
+      {
+        key: 'salaireMax',
+        title: 'Salaire max',
+        width: '150px',
+        render: (value: unknown) => usdCurrency(value),
+      },
+    ],
+    []
+  );
+
+  return (
+    <div className="grid grid-cols-12 gap-6">
+      <div className="col-span-12">
+        <div className="intro-y flex items-center h-10">
+          <h2 className="text-lg font-medium truncate mr-5">Postes</h2>
+          <button
+            type="button"
+            onClick={handleCreate}
+            className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouveau poste</span>
+          </button>
+        </div>
+      </div>
+
+      {showForm && (
+        <div className="col-span-12">
+          <Form
+            title={editing ? 'Modifier le poste' : 'Ajouter un poste'}
+            fields={formFields}
+            initialData={
+              (editing || { designationPoste: '', salaireMin: '', salaireMax: '' }) as Record<string, unknown>
+            }
+            onSubmit={handleFormSubmit}
+            onCancel={handleFormCancel}
+            submitText={editing ? 'Mettre à jour' : 'Ajouter'}
+            loading={submitting}
+          />
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={confirm.open}
+        title="Supprimer le poste"
+        message={`Êtes-vous sûr de vouloir supprimer le poste "${confirm.item?.designationPoste}" ? Cette action est irréversible.`}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirm({ open: false, item: null })}
+      />
+
+      <div className="col-span-12">
+        <Table
+          data={postes}
+          columns={columns}
+          loading={loading}
+          title="Liste des postes"
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          searchable={true}
+          searchPlaceholder="Rechercher un poste..."
+          emptyMessage="Aucun poste trouvé"
+          pagination={true}
+          pageSize={15}
+        />
+      </div>
+    </div>
+  );
+};
+
+export default Postes;

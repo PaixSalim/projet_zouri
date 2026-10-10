@@ -8,6 +8,8 @@ import { z } from 'zod';
 
 import userService from '../services/userService';
 
+import { useCasa } from '../../../contexts/CasaContext';
+
 import {
     utilisateurCreateSchema,
     utilisateurUpdateSchema,
@@ -31,6 +33,8 @@ export const useUsers = (
 ) => {
 
     const pageSize = options.pageSize ?? 20;
+
+    const { casaId } = useCasa();
 
     /* ========================================================
      * STATE
@@ -83,7 +87,8 @@ export const useUsers = (
                     await userService.findAll(
                         targetPage,
                         pageSize,
-                        searchValue.trim() || undefined
+                        searchValue.trim() || undefined,
+                        casaId
                     );
 
                 setUsers(result.content ?? []);
@@ -115,6 +120,7 @@ export const useUsers = (
             page,
             pageSize,
             search,
+            casaId,
         ]
     );
 
@@ -222,6 +228,9 @@ export const useUsers = (
 
                 roleIds:
                     validated.roleIds,
+
+                casaId:
+                    validated.casaId ?? null,
             } as UtilisateurCreateRequest;
 
             const created =
@@ -266,6 +275,9 @@ export const useUsers = (
 
                 roleIds:
                     validated.roleIds,
+
+                casaId:
+                    validated.casaId ?? null,
             } as UtilisateurUpdateRequest;
 
             const updated =
@@ -316,7 +328,8 @@ export const useUsers = (
 
     const getInitialFormData = useCallback(
         (
-            user?: UtilisateurDTO | null
+            user?: UtilisateurDTO | null,
+            defaultCasaId?: number | null
         ): UserFormData => {
 
             if (!user) {
@@ -328,6 +341,7 @@ export const useUsers = (
                     telephone: '',
                     poste: '',
                     roleIds: [],
+                    casaId: defaultCasaId ?? null,
                 };
             }
 
@@ -338,7 +352,10 @@ export const useUsers = (
                 password: '',
                 telephone: user.tel ?? '',
                 poste: user.poste ?? '',
-                
+
+                casaId:
+                    user.casa?.id ?? null,
+
                 roleIds:
                     user.roles?.map(
                         (role) => role.id

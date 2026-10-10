@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { useCasaManagement } from './hooks/useCasaManagement';
 import { Casa, CasaConfig, CasaManagementProps } from './types/casa';
+import type { TypePlan } from './types/abonnement';
 import { PAYS } from '../../utils/constants';
 import ConfirmDialog from "../../components/ConfirmDialog.tsx";
 
@@ -95,6 +96,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
         handleSubmit,
         handleDelete,
         handleConfirmDelete,
+        handleChangePlan,
         handleProvisionByAdmin,
         handleSelfRegistration,
         handleUploadLogo,
@@ -117,6 +119,8 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
     const [actionMenu, setActionMenu] = useState<number | null>(null);
     const [showProvisionModal, setShowProvisionModal] = useState<boolean>(false);
     const [showSelfRegistrationModal, setShowSelfRegistrationModal] = useState<boolean>(false);
+    const [showPlanModal, setShowPlanModal] = useState<Casa | null>(null);
+    const [planModalPlan, setPlanModalPlan] = useState<string>('STARTER');
     
     const [provisionForm, setProvisionForm] = useState({
         intituleCasa: '',
@@ -126,7 +130,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
         mailCasa: '',
         telCasa: '',
         adresseCasa: '',
-        typePlan: 'TRIAL' as const,
+        typePlan: 'FREE' as const,
     });
     const [selfRegistrationForm, setSelfRegistrationForm] = useState({
         intituleCasa: '',
@@ -212,6 +216,13 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
         }
     };
 
+    // Ouvrir le modal de changement de plan
+    const openChangePlan = (casa: Casa) => {
+        setPlanModalPlan(casa.plan || 'STARTER');
+        setShowPlanModal(casa);
+        toggleActionMenu(null);
+    };
+
     // Rendu des icônes pour les stats
     const renderStatIcon = (iconName: string) => {
         const icons: Record<string, React.ElementType> = {
@@ -231,13 +242,15 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
         const daysRemaining = getDaysRemaining(casa);
 
         if (!hasAbonnement || !casa.abonnementActif) {
+            const key = casa.status as keyof typeof CASA_STATUSES;
+            const entry = key ? CASA_STATUSES[key] : undefined;
             return (
                 <span
-                    className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-medium ${getStatusStyle(
-                        casa.lastActiviteAt
-                    )}`}
+                    className={`inline-flex items-center px-2.5 py-1 rounded text-xs font-medium ${
+                        entry?.color || getStatusStyle('INACTIF')
+                    }`}
                 >
-          {getStatusLabel(casa.lastActiviteAt)}
+          {entry?.label || key || '—'}
         </span>
             );
         }
@@ -378,7 +391,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                         mailCasa: '',
                                         telCasa: '',
                                         adresseCasa: '',
-                                        typePlan: 'TRIAL',
+                                        typePlan: 'FREE',
                                     });
                                 } catch (err) {
                                     console.error('Erreur provisioning:', err);
@@ -580,7 +593,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                             onSubmit={async (e) => {
                                 e.preventDefault();
                                 try {
-                                    await handleSelfRegistration(selfRegistrationForm, 'TRIAL');
+                                    await handleSelfRegistration(selfRegistrationForm, 'FREE');
                                     setShowSelfRegistrationModal(false);
                                     setSelfRegistrationForm({
                                         intituleCasa: '',
@@ -800,7 +813,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
             {/* ======================================================
        * ERREUR GLOBALE
        * ====================================================== */}
-            {error && !showForm && !showProvisionModal && !showSelfRegistrationModal && (
+            {error && !showForm && !showProvisionModal && !showSelfRegistrationModal && !showPlanModal && (
                 <div className="col-span-12 intro-y">
                     <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex items-start">
                         <span className="mr-2">⚠</span>
@@ -1196,17 +1209,14 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
 
                                                             <div className="border-t border-gray-200 my-1" />
 
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    // Logique pour changer de plan
-                                                                    toggleActionMenu(null);
-                                                                }}
-                                                                className="w-full flex items-center px-4 py-2 text-sm text-purple-600 hover:bg-purple-50"
-                                                            >
-                                                                <BarChart3 className="w-4 h-4 mr-2" />
-                                                                Changer de plan
-                                                            </button>
+<button
+                                                type="button"
+                                                onClick={() => openChangePlan(casa)}
+                                                className="w-full flex items-center px-4 py-2 text-sm text-purple-600 hover:bg-purple-50"
+                                            >
+                                                <BarChart3 className="w-4 h-4 mr-2" />
+                                                Changer de plan
+                                            </button>
                                                         </div>
                                                     )}
                                                 </div>
@@ -1675,7 +1685,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                     <select
                                         id="plan"
                                         className="input w-full"
-                                        value={form.plan || 'TRIAL'}
+                                        value={form.plan || 'FREE'}
                                         onChange={handlePlanChange}
                                         disabled={editing}
                                         aria-required={!editing}
@@ -1721,7 +1731,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                                     Utilisateurs
                                                 </div>
                                                 <div className="font-semibold text-gray-800 mt-1">
-                                                    {formatLimit(selectedPlan.maxUsers)}
+                                                    {formatLimit(selectedPlan.utilisateursMax)}
                                                 </div>
                                             </div>
 
@@ -1731,7 +1741,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                                     Stockage
                                                 </div>
                                                 <div className="font-semibold text-gray-800 mt-1">
-                                                    {formatLimit(selectedPlan.maxStockageGo, ' Go')}
+                                                    {formatLimit(selectedPlan.stockageMaxGo, ' Go')}
                                                 </div>
                                             </div>
 
@@ -2128,6 +2138,95 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* ======================================================
+       * MODAL CHANGER DE PLAN
+       * ====================================================== */}
+            {showPlanModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="plan-modal-title"
+                >
+                    <div className="absolute inset-0" onClick={() => setShowPlanModal(null)} />
+                    <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+                        <div className="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 id="plan-modal-title" className="text-lg font-medium text-gray-800">
+                                    Changer le plan
+                                </h3>
+                                <p className="text-sm text-gray-500 mt-1">
+                                    {showPlanModal.intituleCasa} — plan actuel :{' '}
+                                    {getPlanLabel(showPlanModal.plan)}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setShowPlanModal(null)}
+                                className="text-gray-400 hover:text-gray-600"
+                                aria-label="Fermer"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <label
+                            htmlFor="plan-modal-plan"
+                            className="block text-sm font-medium text-gray-600 mb-1"
+                        >
+                            Nouveau plan <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                            id="plan-modal-plan"
+                            className="input w-full"
+                            value={planModalPlan}
+                            onChange={(event) => setPlanModalPlan(event.target.value)}
+                        >
+                            {Object.entries(PLANS).map(([key, plan]) => (
+                                <option key={key} value={key}>
+                                    {plan.label} - {plan.description}
+                                </option>
+                            ))}
+                        </select>
+
+                        <div className="flex justify-end gap-3 mt-6">
+                            <button
+                                type="button"
+                                onClick={() => setShowPlanModal(null)}
+                                className="button border border-gray-300 text-gray-700 hover:bg-gray-50"
+                            >
+                                Annuler
+                            </button>
+                            <button
+                                type="button"
+                                disabled={saving || planModalPlan === showPlanModal.plan}
+                                onClick={async () => {
+                                    try {
+                                        await handleChangePlan(
+                                            showPlanModal,
+                                            planModalPlan as TypePlan
+                                        );
+                                        setShowPlanModal(null);
+                                        setError('');
+                                    } catch (err) {
+                                        console.error('Erreur changement de plan:', err);
+                                    }
+                                }}
+                                className="button text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-60"
+                            >
+                                {saving ? (
+                                    <>
+                                        <span className="animate-spin inline-block rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2" />
+                                        Changement...
+                                    </>
+                                ) : (
+                                    'Confirmer'
+                                )}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

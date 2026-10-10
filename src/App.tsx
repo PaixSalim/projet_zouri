@@ -12,123 +12,57 @@ import { CasaProvider } from './contexts/CasaContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext.tsx';
 
 import ProtectedRoute from './components/ProtectedRoute.tsx';
+import { ToastProvider } from './contexts/ToastContext.tsx';
+import { EntrepriseProvider } from './contexts/EntrepriseContext.tsx';
+
+import MainLayout from './layouts/MainLayout.tsx';
 
 // Pages
 import Login from './pages/users/Login.tsx';
+import Dashboard from './pages/Dashboard.tsx';
+import ModulePlaceholder from './pages/ModulePlaceholder.tsx';
 
-import Fournisseurs from './pages/achats/Fournisseurs';
-import CommandesFournisseurs from './pages/achats/CommandesFournisseurs';
-import FacturesFournisseurs from './pages/achats/FacturesFournisseurs';
-import Receptions from './pages/achats/Receptions';
-import RetoursFournisseurs from './pages/achats/RetoursFournisseurs';
+import PlansAbonnement from './pages/abonnements/components/Plans.tsx';
+import AbonnementsPage from './pages/abonnements/components/Abonnements.tsx';
+import FacturesAbonnement from './pages/abonnements/components/FacturesAbonnement.tsx';
 
+import Fournisseurs from './pages/achats/components/Fournisseurs.tsx';
+import CommandesFournisseurs from './pages/achats/components/CommandesFournisseurs.tsx';
+import FacturesFournisseurs from './pages/achats/components/FacturesFournisseurs.tsx';
+import Receptions from './pages/achats/components/Receptions.tsx';
+import RetoursFournisseurs from './pages/achats/components/RetoursFournisseurs.tsx';
+import Clients from './pages/ventes/components/Clients.tsx';
+import Ventes from './pages/ventes/components/Ventes.tsx';
+import Factures from './pages/ventes/components/Factures.tsx';
+import Devis from './pages/ventes/components/Devis.tsx';
+import Avoirs from './pages/ventes/components/Avoirs.tsx';
+import Taxes from './pages/finances/components/Taxes.tsx';
+import Remises from './pages/finances/components/Remises.tsx';
+import Paiements from './pages/finances/components/Paiements.tsx';
+import PaiementsFournisseurs from './pages/finances/components/PaiementsFournisseurs.tsx';
+import JournalTresorerie from './pages/finances/components/JournalTresorerie.tsx';
+import Employes from './pages/rh/components/Employes.tsx';
+import Departements from './pages/rh/components/Departements.tsx';
+import Postes from './pages/rh/components/Postes.tsx';
+import Conges from './pages/rh/components/Conges.tsx';
+import Presences from './pages/rh/components/Presences.tsx';
+import FichesPaie from './pages/rh/components/FichesPaie.tsx';
 import Produits from './pages/stocks/components/Produits.tsx';
-import MouvementsStock from './pages/stocks/MouvementsStock';
 import Categories from './pages/stocks/components/Categories.tsx';
-import Entrepots from './pages/stocks/Entrepots';
-import Stocks from './pages/stocks/Stocks';
-import SeuilsAlerte from './pages/stocks/SeuilsAlerte';
-import Inventaires from './pages/stocks/Inventaires';
-
-import Clients from './pages/ventes/Clients';
-import Ventes from './pages/ventes/Ventes';
-import Factures from './pages/ventes/Factures';
-import Devis from './pages/ventes/Devis';
-import Avoirs from './pages/ventes/Avoirs';
-
-import Employes from './pages/rhs/Employes';
-import Departements from './pages/rhs/Departements';
-import Postes from './pages/rhs/Postes';
-import Conges from './pages/rhs/Conges';
-import Presences from './pages/rhs/Presences';
-import FichesPaie from './pages/rhs/FichesPaie';
-
-import Taxes from './pages/finances/fiscalites/Taxes';
-import Paiements from './pages/finances/paiements/Paiements';
-import JournalTresorerie from './pages/finances/tresoreries/JournalTresorerie';
-import Remises from './pages/finances/fiscalites/Remises';
-import PaiementsFournisseurs from './pages/finances/paiements/PaiementsFournisseurs';
+import Entrepots from './pages/stocks/components/Entrepots.tsx';
+import Stocks from './pages/stocks/components/Stocks.tsx';
+import MouvementsStock from './pages/stocks/components/MouvementsStock.tsx';
+import SeuilsAlerte from './pages/stocks/components/SeuilsAlerte.tsx';
+import Inventaires from './pages/stocks/components/Inventaires.tsx';
 
 import RolesPermissions from './pages/users/RolePermissions.tsx';
 import UsersTsx from './pages/users/components/Users.tsx';
 import RolesTsx from './pages/users/components/Roles.tsx';
-import Profile from './pages/users/Profile';
-import Invitations from './pages/users/Invitations';
+import InvitationsTsx from './pages/users/components/Invitations.tsx';
+import ProfileTsx from './pages/users/components/Profile.tsx';
 
-import ParametresEntreprise from './pages/tenants/ParametresEntreprise';
 import CasaManagement from './pages/tenants/CasaManagement.tsx';
-
-import Plans from './pages/abonnements/Plans';
-import Abonnements from './pages/abonnements/Abonnements';
-import FacturesAbonnement from './pages/abonnements/FacturesAbonnement';
-import { ToastProvider } from './contexts/ToastContext.tsx';
-import { EntrepriseProvider } from './contexts/EntrepriseContext.tsx';
-import MainLayout from './layouts/MainLayout.tsx';
-import Dashboard from './pages/Dashboard.tsx';
-
-/* ============================================================
-   PAGES PLACEHOLDER
-   ============================================================ */
-
-const Inbox: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    Inbox Page
-  </div>
-);
-
-const FileManager: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    File Manager Page
-  </div>
-);
-
-const PointOfSale: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    Point of Sale Page
-  </div>
-);
-
-const Chat: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    Chat Page
-  </div>
-);
-
-const Post: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    Post Page
-  </div>
-);
-
-const CrudDataList: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    CRUD Data List Page
-  </div>
-);
-
-const CrudForm: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    CRUD Form Page
-  </div>
-);
-
-const UsersLayout1: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    Users Layout 1 Page
-  </div>
-);
-
-const UsersLayout2: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    Users Layout 2 Page
-  </div>
-);
-
-const UsersLayout3: React.FC = () => (
-  <div className="text-2xl font-medium text-gray-800">
-    Users Layout 3 Page
-  </div>
-);
+import ParametresEntrepriseTsx from './pages/tenants/ParametresEntreprise.tsx';
 
 /* ============================================================
    LAYOUT
@@ -521,17 +455,6 @@ function App(): React.ReactElement {
                   />
 
                   <Route
-                    path="avoirs"
-                    element={
-                      <ProtectedRoute
-                        requiredPermission="AVOIR_READ"
-                      >
-                        <Avoirs />
-                      </ProtectedRoute>
-                    }
-                  />
-
-                  <Route
                     path="paiements-fournisseurs"
                     element={
                       <ProtectedRoute
@@ -559,7 +482,13 @@ function App(): React.ReactElement {
 
                   <Route
                     path="utilisateurs"
-                    element={<UsersTsx />}
+                    element={
+                      <ProtectedRoute
+                        requiredPermission="USER_READ"
+                      >
+                        <UsersTsx />
+                      </ProtectedRoute>
+                    }
                   />
 
                   <Route
@@ -584,23 +513,23 @@ function App(): React.ReactElement {
                       <ProtectedRoute
                         requiredPermission="INVITATION_READ"
                       >
-                        <Invitations />
+                        <InvitationsTsx />
                       </ProtectedRoute>
                     }
                   />
 
                   {/* ==================================================
-                     PROFIL
+                     PROFIL & PARAMÈTRES
                      ================================================== */}
 
                   <Route
                     path="profile"
-                    element={<Profile />}
+                    element={<ProfileTsx />}
                   />
 
                   <Route
                     path="parametres-entreprise"
-                    element={<ParametresEntreprise />}
+                    element={<ParametresEntrepriseTsx />}
                   />
 
                   {/* ==================================================
@@ -626,7 +555,7 @@ function App(): React.ReactElement {
                     path="plans"
                     element={
                       <ProtectedRoute>
-                        <Plans />
+                        <PlansAbonnement />
                       </ProtectedRoute>
                     }
                   />
@@ -635,7 +564,7 @@ function App(): React.ReactElement {
                     path="abonnements"
                     element={
                       <ProtectedRoute>
-                        <Abonnements />
+                        <AbonnementsPage />
                       </ProtectedRoute>
                     }
                   />
@@ -650,71 +579,57 @@ function App(): React.ReactElement {
                   />
 
                   {/* ==================================================
-                     TENANTS / ADMINISTRATION
-                     ================================================== */}
-
-                  {/* <Route
-                    path="entreprises"
-                    element={<Entreprises />}
-                  />
-
-                  <Route
-                    path="maisons"
-                    element={<Maisons />}
-                  /> */}
-
-                  {/* ==================================================
                      PAGES PLACEHOLDER
                      ================================================== */}
 
                   <Route
                     path="inbox"
-                    element={<Inbox />}
+                    element={<ModulePlaceholder title="Inbox" />}
                   />
 
                   <Route
                     path="file-manager"
-                    element={<FileManager />}
+                    element={<ModulePlaceholder title="File Manager" />}
                   />
 
                   <Route
                     path="point-of-sale"
-                    element={<PointOfSale />}
+                    element={<ModulePlaceholder title="Point of Sale" />}
                   />
 
                   <Route
                     path="chat"
-                    element={<Chat />}
+                    element={<ModulePlaceholder title="Chat" />}
                   />
 
                   <Route
                     path="post"
-                    element={<Post />}
+                    element={<ModulePlaceholder title="Post" />}
                   />
 
                   <Route
                     path="crud-data-list"
-                    element={<CrudDataList />}
+                    element={<ModulePlaceholder title="CRUD Data List" />}
                   />
 
                   <Route
                     path="crud-form"
-                    element={<CrudForm />}
+                    element={<ModulePlaceholder title="CRUD Form" />}
                   />
 
                   <Route
                     path="users-layout-1"
-                    element={<UsersLayout1 />}
+                    element={<ModulePlaceholder title="Users Layout 1" />}
                   />
 
                   <Route
                     path="users-layout-2"
-                    element={<UsersLayout2 />}
+                    element={<ModulePlaceholder title="Users Layout 2" />}
                   />
 
                   <Route
                     path="users-layout-3"
-                    element={<UsersLayout3 />}
+                    element={<ModulePlaceholder title="Users Layout 3" />}
                   />
 
                 </Route>

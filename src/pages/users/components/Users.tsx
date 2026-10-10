@@ -1,8 +1,13 @@
 import React, {
+    useMemo,
     useState,
 } from 'react';
 
 import useUsers from '../hooks/useUsers';
+
+import { useAuth } from '../../../contexts/AuthContext.tsx';
+import { useEntreprise } from '../../../contexts/EntrepriseContext.tsx';
+import { useCasa } from '../../../contexts/CasaContext';
 
 import type {
     UtilisateurDTO,
@@ -12,6 +17,15 @@ import UserForm from '../hooks/UserForm';
 import UserTable from '../hooks/UserTable';
 
 const Users: React.FC = () => {
+
+    const { isSuperAdmin } = useAuth();
+    const { casaId } = useCasa();
+    const {
+        entreprises,
+        entrepriseActuelle,
+        loadEntreprises,
+        loading: entreprisesLoading,
+    } = useEntreprise();
 
     const {
         users,
@@ -60,6 +74,9 @@ const Users: React.FC = () => {
 
     const handleCreate = () => {
         stopEditing();
+        if (isSuperAdmin()) {
+            void loadEntreprises();
+        }
         setShowForm(true);
     };
 
@@ -70,6 +87,9 @@ const Users: React.FC = () => {
     const handleEdit = (
         user: UtilisateurDTO
     ) => {
+        if (isSuperAdmin()) {
+            void loadEntreprises();
+        }
         startEditing(user);
         setShowForm(true);
     };
@@ -163,6 +183,22 @@ const Users: React.FC = () => {
      * FORM
      * ======================================================== */
 
+    const formInitialData = useMemo(
+        () =>
+            getInitialFormData(
+                editingUser,
+                casaId ??
+                    entrepriseActuelle?.id ??
+                    null
+            ),
+        [
+            getInitialFormData,
+            editingUser,
+            casaId,
+            entrepriseActuelle?.id,
+        ]
+    );
+
     if (showForm) {
         return (
             <div className="p-6">
@@ -186,14 +222,14 @@ const Users: React.FC = () => {
                 <div className="max-w-3xl bg-white rounded-lg border p-6">
 
                     <UserForm
+                        key={editingUser?.id ?? 'new'}
                         user={editingUser}
                         roles={roles}
                         rolesLoading={rolesLoading}
-                        initialData={
-                            getInitialFormData(
-                                editingUser
-                            )
-                        }
+                        casas={entreprises}
+                        casasLoading={entreprisesLoading}
+                        isSuperAdmin={isSuperAdmin()}
+                        initialData={formInitialData}
                         onSubmit={handleSubmit}
                         onCancel={handleCancel}
                         loading={formLoading}

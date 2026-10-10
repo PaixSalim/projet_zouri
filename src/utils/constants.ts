@@ -13,15 +13,15 @@ export const DEFAULT_CONFIG = {
     separateurMillier: ' ',
 };
 
-// Plans (pour l'UI)
+// Plans (pour l'UI) — alignés sur l'enum backend TypePlan
 export const PLANS: Record<string, PlanDetails> = {
-    TRIAL: {
-        label: 'Essai',
-        description: '14 jours gratuits',
-        utilisateursMax: 5,
+    FREE: {
+        label: 'Gratuit',
+        description: 'Pour découvrir l’application',
+        utilisateursMax: 3,
         stockageMaxGo: 1,
-        maxEnregistrements: 1000,
-        couleur: 'bg-blue-100 text-blue-700',
+        maxEnregistrements: 500,
+        couleur: 'bg-gray-100 text-gray-700',
         cycleDefault: 'MENSUEL',
     },
     STARTER: {
@@ -30,11 +30,11 @@ export const PLANS: Record<string, PlanDetails> = {
         utilisateursMax: 3,
         stockageMaxGo: 5,
         maxEnregistrements: 5000,
-        couleur: 'bg-gray-100 text-gray-700',
+        couleur: 'bg-blue-100 text-blue-700',
         cycleDefault: 'MENSUEL',
     },
-    STANDARD: {
-        label: 'Standard',
+    PRO: {
+        label: 'Professionnel',
         description: 'Pour les entreprises en croissance',
         utilisateursMax: 10,
         stockageMaxGo: 20,
@@ -42,16 +42,7 @@ export const PLANS: Record<string, PlanDetails> = {
         couleur: 'bg-indigo-100 text-indigo-700',
         cycleDefault: 'MENSUEL',
     },
-    PREMIUM: {
-        label: 'Premium',
-        description: 'Pour les entreprises importantes',
-        utilisateursMax: 50,
-        stockageMaxGo: 100,
-        maxEnregistrements: 500000,
-        couleur: 'bg-purple-100 text-purple-700',
-        cycleDefault: 'MENSUEL',
-    },
-    ENTREPRISE: {
+    ENTERPRISE: {
         label: 'Entreprise',
         description: 'Capacité personnalisée',
         utilisateursMax: null,
@@ -68,7 +59,7 @@ export const CASA_STATUSES = {
     ESSAI: { label: 'En essai', color: 'bg-blue-100 text-blue-700' },
     SUSPENDU: { label: 'Suspendu', color: 'bg-yellow-100 text-yellow-700' },
     EXPIRE: { label: 'Expiré', color: 'bg-orange-100 text-orange-700' },
-    RESILIE: { label: 'Résilié', color: 'bg-red-100 text-red-700' },
+    ANNULE: { label: 'Résilié', color: 'bg-red-100 text-red-700' },
     INACTIF: { label: 'Inactif', color: 'bg-gray-100 text-gray-600' },
 };
 

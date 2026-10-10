@@ -39,6 +39,11 @@ export const utilisateurCreateSchema = z.object({
     roleIds: z
         .array(z.number())
         .default([]),
+
+    casaId: z
+        .number()
+        .nullable()
+        .optional(),
 });
 
 /* ============================================================
@@ -76,6 +81,11 @@ export const utilisateurUpdateSchema = z.object({
     roleIds: z
         .array(z.number())
         .default([]),
+
+    casaId: z
+        .number()
+        .nullable()
+        .optional(),
 });
 
 //Role schema

@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { apiService } from '../services/apiService'
 import type { Casa } from '../pages/tenants/types/casa'
+import type { Page } from '../pages/tenants/types/api'
 import { useAuth } from './AuthContext.tsx'
 
 export interface EntrepriseContextType {
@@ -45,7 +46,7 @@ export const EntrepriseProvider = ({ children }: EntrepriseProviderProps) => {
   const loadEntreprises = useCallback(async (): Promise<void> => {
     setLoading(true)
     try {
-      const data = await apiService.getPaginated<Casa>('/casas', { page: 0, size: 1000 })
+      const data = await apiService.get<Page<Casa>>('/casa', { page: 0, size: 1000 })
       setEntreprises(data.content ?? [])
     } catch (error) {
       console.error('Erreur chargement entreprises:', error)
@@ -66,10 +67,10 @@ export const EntrepriseProvider = ({ children }: EntrepriseProviderProps) => {
       void loadEntreprises()
       const savedId = localStorage.getItem('entrepriseActuelleId')
       if (savedId) {
-        apiService.get<Casa>(`/casas/${savedId}`).then(setEntrepriseActuelle).catch(() => {})
+        apiService.get<Casa>(`/casa/${savedId}`).then(setEntrepriseActuelle).catch(() => {})
       }
     } else if (user.casaId) {
-      apiService.get<Casa>(`/casas/${user.casaId}`).then(setEntrepriseActuelle).catch(() => {})
+      apiService.get<Casa>(`/casa/${user.casaId}`).then(setEntrepriseActuelle).catch(() => {})
     }
   }, [isAuthenticated, user, isSuperAdmin, loadEntreprises])
 

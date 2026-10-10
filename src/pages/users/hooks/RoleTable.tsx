@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+
+import Pagination from '../../../components/Pagination.tsx';
 
 import type {
     RoleDTO,
@@ -18,12 +20,34 @@ interface RoleTableProps {
     ) => void;
 }
 
+const PAGE_SIZE = 10;
+
 const RoleTable: React.FC<RoleTableProps> = ({
     roles,
     loading,
     onEdit,
     onDelete,
 }) => {
+
+    const [page, setPage] = useState(1);
+
+    useEffect(() => {
+        setPage(1);
+    }, [roles]);
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(roles.length / PAGE_SIZE)
+    );
+
+    const paginatedRoles = useMemo(
+        () =>
+            roles.slice(
+                (page - 1) * PAGE_SIZE,
+                page * PAGE_SIZE
+            ),
+        [roles, page]
+    );
 
     if (loading) {
         return (
@@ -42,38 +66,39 @@ const RoleTable: React.FC<RoleTableProps> = ({
     }
 
     return (
-        <div className="overflow-x-auto">
+        <div>
 
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
 
-                <thead>
+                <table className="w-full text-sm">
 
-                    <tr className="border-b">
+                    <thead>
 
-                        <th className="text-left p-3">
-                            Rôle
-                        </th>
+                        <tr className="border-b">
 
-                        <th className="text-left p-3">
-                            Permissions
-                        </th>
+                            <th className="text-left p-3">
+                                Rôle
+                            </th>
 
-                        <th className="text-left p-3">
-                            Casa
-                        </th>
+                            <th className="text-left p-3">
+                                Permissions
+                            </th>
 
-                        <th className="text-right p-3">
-                            Actions
-                        </th>
+                            <th className="text-left p-3">
+                                Casa
+                            </th>
 
-                    </tr>
+                            <th className="text-right p-3">
+                                Actions
+                            </th>
 
-                </thead>
+                        </tr>
 
-                <tbody>
+                    </thead>
 
-                    {roles.map(
-                        (role) => (
+                    <tbody>
+
+                        {paginatedRoles.map((role) => (
 
                             <tr
                                 key={role.id}
@@ -83,9 +108,7 @@ const RoleTable: React.FC<RoleTableProps> = ({
                                 <td className="p-3">
 
                                     <div className="font-medium">
-                                        {
-                                            role.libelleRole
-                                        }
+                                        {role.libelleRole}
                                     </div>
 
                                 </td>
@@ -95,34 +118,15 @@ const RoleTable: React.FC<RoleTableProps> = ({
                                     <div className="flex flex-wrap gap-1">
 
                                         {role.permissions?.map(
-                                            (
-                                                permission
-                                            ) => (
-
+                                            (permission) => (
                                                 <span
-                                                    key={
-                                                        permission.id
-                                                    }
+                                                    key={permission.id}
+                                                    title={permission.description ?? ''}
                                                     className="px-2 py-1 text-xs rounded bg-gray-100"
-                                                    title={
-                                                        permission.description ??
-                                                        ''
-                                                    }
                                                 >
-                                                    {
-                                                        permission.codePermission
-                                                    }
+                                                    {permission.codePermission}
                                                 </span>
-
                                             )
-                                        )}
-
-                                        {(!role.permissions ||
-                                            role.permissions.length ===
-                                                0) && (
-                                            <span className="text-gray-400">
-                                                Aucune
-                                            </span>
                                         )}
 
                                     </div>
@@ -130,11 +134,7 @@ const RoleTable: React.FC<RoleTableProps> = ({
                                 </td>
 
                                 <td className="p-3">
-
-                                    {role.casaId
-                                        ? `Casa #${role.casaId}`
-                                        : 'Global'}
-
+                                    {role.casaId ? `Maison #${role.casaId}` : 'Globale'}
                                 </td>
 
                                 <td className="p-3">
@@ -143,24 +143,16 @@ const RoleTable: React.FC<RoleTableProps> = ({
 
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                onEdit(
-                                                    role
-                                                )
-                                            }
-                                            className="px-3 py-1 rounded border"
+                                            onClick={() => onEdit(role)}
+                                            className="px-2 py-1 text-xs bg-blue-50 text-blue-600 hover:bg-blue-100 rounded"
                                         >
                                             Modifier
                                         </button>
 
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                onDelete(
-                                                    role
-                                                )
-                                            }
-                                            className="px-3 py-1 rounded border text-red-600"
+                                            onClick={() => onDelete(role)}
+                                            className="px-2 py-1 text-xs bg-red-50 text-red-600 hover:bg-red-100 rounded"
                                         >
                                             Supprimer
                                         </button>
@@ -171,12 +163,21 @@ const RoleTable: React.FC<RoleTableProps> = ({
 
                             </tr>
 
-                        )
-                    )}
+                        ))}
 
-                </tbody>
+                    </tbody>
 
-            </table>
+                </table>
+
+            </div>
+
+            <Pagination
+                currentPage={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                totalItems={roles.length}
+                pageSize={PAGE_SIZE}
+            />
 
         </div>
     );

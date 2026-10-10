@@ -132,7 +132,7 @@ export const useRoles = () => {
                  * par le formulaire, notamment casaId.
                  */
                 const currentRole =
-                    await roleService.findById(roleId);
+                    await roleService.findRoleById(roleId);
 
                 const roleDTO: RoleDTO = {
                     id: roleId,
@@ -179,7 +179,7 @@ export const useRoles = () => {
             setError(null);
 
             try {
-                await roleService.delete(roleId);
+                await roleService.deleteRole(roleId);
 
                 setRoles((currentRoles) =>
                     currentRoles.filter(

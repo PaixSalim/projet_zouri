@@ -1,7 +1,7 @@
 
 export type CycleFacturation = 'MENSUEL' | 'TRIMESTRIEL' | 'SEMESTRIEL' | 'ANNUEL';
 export type StatutAbonnement = 'ESSAI' | 'ACTIF' | 'EN_RETARD' | 'SUSPENDU' | 'ANNULE' | 'EXPIRE';
-export type TypePlan = 'TRIAL' | 'STARTER' | 'STANDARD' | 'PREMIUM' | 'ENTREPRISE';
+export type TypePlan = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
 
 export interface Plan {
     id: number;

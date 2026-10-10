@@ -30,14 +30,14 @@ export const formatLimit = (value: number | null | undefined, suffix = ''): stri
 
 // Obtenir le libellé d'un plan
 export const getPlanLabel = (plan?: TypePlan | string): string => {
-    if (!plan) return 'Essai';
+    if (!plan) return 'Gratuit';
     return PLANS[plan]?.label || plan;
 };
 
 // Obtenir le style d'un plan
 export const getPlanStyle = (plan?: TypePlan | string): string => {
-    if (!plan) return PLANS.TRIAL.couleur;
-    return PLANS[plan]?.couleur || PLANS.TRIAL.couleur;
+    if (!plan) return PLANS.FREE.couleur;
+    return PLANS[plan]?.couleur || PLANS.FREE.couleur;
 };
 
 // Obtenir le libellé d'un statut
@@ -75,6 +75,7 @@ export const normalizeCasa = (casa: unknown): Casa | null => {
         rccm: normalizeText(c.rccm),
         idNat: normalizeText(c.idNat),
         plan: c.plan as TypePlan,
+        status: normalizeText(c.status),
         config: {
             ...DEFAULT_CONFIG,
             ...(c.config as Partial<CasaConfig> || {}),
@@ -125,7 +126,9 @@ export const formToPayload = (form: Partial<Casa>, editing: boolean): Partial<Ca
         nif: form.nif?.trim() || undefined,
         rccm: form.rccm?.trim() || undefined,
         idNat: form.idNat?.trim() || undefined,
-        plan: form.plan || 'TRIAL',
+        // Le plan FREE n'est pas envoyé : le backend démarre alors une
+        // période d'essai (statut ESSAI, plan STARTER).
+        plan: form.plan && form.plan !== 'FREE' ? form.plan : undefined,
         config: {
             ...DEFAULT_CONFIG,
             ...form.config,
@@ -156,7 +159,7 @@ export const DEFAULT_FORM: Casa = {
     nif: '',
     rccm: '',
     idNat: '',
-    plan: 'TRIAL',
+    plan: 'FREE',
     config: { ...DEFAULT_CONFIG },
 };
 

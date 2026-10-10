@@ -5,6 +5,7 @@ import { useEntreprise } from '../contexts/EntrepriseContext.tsx';
 import { useCasa } from '../hooks/useCasa.ts';
 import type { Casa } from './tenants/types/casa';
 import apiService from '../services/apiService.ts';
+import Pagination from '../components/Pagination.tsx';
 
 interface VenteDashboard {
   id: string | number;
@@ -123,6 +124,7 @@ const Dashboard: React.FC = () => {
 
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [ventesPage, setVentesPage] = useState<number>(1);
 
   useEffect(() => {
     const load = async (): Promise<void> => {
@@ -151,6 +153,21 @@ const Dashboard: React.FC = () => {
       featherWindow.feather.replace();
     }
   });
+
+  useEffect(() => {
+    setVentesPage(1);
+  }, [data]);
+
+  const VENTES_PAGE_SIZE = 5;
+  const dernieresVentes = data?.dernieresVentes ?? [];
+  const ventesTotalPages = Math.max(
+    1,
+    Math.ceil(dernieresVentes.length / VENTES_PAGE_SIZE)
+  );
+  const ventesPaginees = dernieresVentes.slice(
+    (ventesPage - 1) * VENTES_PAGE_SIZE,
+    ventesPage * VENTES_PAGE_SIZE
+  );
 
   const entrepriseCourante: Casa | null =
     entrepriseActuelle ||
@@ -273,7 +290,7 @@ const Dashboard: React.FC = () => {
               </p>
 
               <button
-                onClick={() => navigate('/entreprises')}
+                onClick={() => navigate('/casa-management')}
                 className="button button--sm text-white bg-theme-1 hover:bg-theme-2"
               >
                 Gérer les entreprises
@@ -437,6 +454,7 @@ const Dashboard: React.FC = () => {
               Aucune vente récente
             </div>
           ) : (
+            <>
             <table className="table table-report">
 
               <thead>
@@ -464,7 +482,7 @@ const Dashboard: React.FC = () => {
               </thead>
 
               <tbody>
-                {data.dernieresVentes.map(
+                {ventesPaginees.map(
                   (v: VenteDashboard) => (
                     <tr
                       key={v.id}
@@ -503,6 +521,15 @@ const Dashboard: React.FC = () => {
               </tbody>
 
             </table>
+
+            <Pagination
+              currentPage={ventesPage}
+              totalPages={ventesTotalPages}
+              onPageChange={setVentesPage}
+              totalItems={dernieresVentes.length}
+              pageSize={VENTES_PAGE_SIZE}
+            />
+            </>
           )}
 
         </div>

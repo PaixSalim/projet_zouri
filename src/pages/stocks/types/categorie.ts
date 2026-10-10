@@ -1,37 +1,28 @@
-// types/categorie.ts
 export interface CategorieDTO {
-  id?: number;
+  id: number;
   codeCategorie: string;
   designation: string;
-  description?: string;
-  parentId?: number | null;
-  parentDesignation?: string;
+  produitDTOS?: unknown[];
   sousCategories?: CategorieDTO[];
   nombreProduits?: number;
-  createdBy?: string;
-  createdDate?: string;
+  casaDTO?: { id: number; codeCasa?: string } | null;
 }
 
 export interface CategorieCreateRequest {
-  codeCategorie?: string;
+  codeCategorie: string;
   designation: string;
-  description?: string;
-  parentId?: number | null;
 }
 
 export interface CategorieUpdateRequest {
+  codeCategorie?: string;
   designation?: string;
-  description?: string;
-  parentId?: number | null;
 }
 
-// Pour l'arborescence (frontend)
 export interface CategorieTreeNode extends CategorieDTO {
   children?: CategorieTreeNode[];
   level?: number;
 }
 
-// Pour le formulaire
 export interface CategorieFormData extends CategorieCreateRequest {
   id?: number;
 }

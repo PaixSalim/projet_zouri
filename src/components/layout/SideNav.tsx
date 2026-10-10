@@ -295,12 +295,6 @@ const menuItems: MenuEntry[] = [
     permission: 'ROLE_READ',
   },
   {
-    title: 'Entreprises',
-    path: '/entreprises',
-    icon: <Building className="w-5 h-5" />,
-    permission: 'CASA_READ',
-  },
-  {
     title: 'Gestion des entreprises',
     path: '/casa-management',
     icon: <Building className="w-5 h-5" />,

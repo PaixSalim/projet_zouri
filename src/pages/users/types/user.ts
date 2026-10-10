@@ -76,6 +76,7 @@ export interface UtilisateurCreateRequest {
     telephone?: string;
     poste?: string;
     roleIds?: number[];
+    casaId?: number | null;
 }
 
 export interface UtilisateurUpdateRequest {
@@ -85,6 +86,7 @@ export interface UtilisateurUpdateRequest {
     telephone?: string;
     poste?: string;
     roleIds?: number[];
+    casaId?: number | null;
 }
 
 /* ============================================================
@@ -99,6 +101,7 @@ export interface UserFormData {
     telephone: string;
     poste: string;
     roleIds: number[];
+    casaId: number | null;
 }
 
 /* ============================================================

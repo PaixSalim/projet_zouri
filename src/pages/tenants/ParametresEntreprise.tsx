@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import NoCasaWarning from '../../components/NoCasaWarning';
-import apiService from '../../services/api';
-import { useCasa } from '../../hooks/useCasa';
+import NoCasaWarning from '../../components/NoCasaWarning.tsx';
+import { useCasa } from '../../contexts/CasaContext.tsx';
 import { useToast } from '../../contexts/ToastContext.tsx';
-import { useEntreprise } from '../../contexts/EntrepriseContext';
+import { useEntreprise } from '../../contexts/EntrepriseContext.tsx';
+import { tenantService } from './services/tenantService';
 import {
   Save,
   Palette,
@@ -54,7 +54,7 @@ const DEFAULT_PRIMARY = '#1C3FAA';
 const DEFAULT_SECONDARY = '#172E7C';
 
 const ParametresEntreprise = (): React.ReactElement => {
-  const { casaId, casa } = useCasa();
+  const { casaId, casa, setCasa } = useCasa();
   const { changerEntreprise } = useEntreprise();
   const toast = useToast();
 
@@ -80,6 +80,30 @@ const ParametresEntreprise = (): React.ReactElement => {
 
   const [previewSecondary, setPreviewSecondary] =
     useState<string>(DEFAULT_SECONDARY);
+
+  // Charger la casa courante depuis le backend (lecture via /casa/{id})
+  useEffect(() => {
+    if (!casaId) {
+      return;
+    }
+
+    let mounted = true;
+
+    tenantService
+      .getById(casaId)
+      .then((data) => {
+        if (mounted) {
+          setCasa(data as Casa);
+        }
+      })
+      .catch(() => {
+        toast.error('Impossible de charger les paramètres');
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [casaId, setCasa, toast]);
 
   useEffect(() => {
     if (!casa?.config) {
@@ -221,11 +245,12 @@ const ParametresEntreprise = (): React.ReactElement => {
         },
       };
 
-      await apiService.updateCasa(casaId, payload);
+      await tenantService.update(casaId, payload);
 
-      const updated = await apiService.getCasaById(casaId);
+      const updated = await tenantService.getById(casaId) as Casa;
 
       changerEntreprise(updated);
+      setCasa(updated);
 
       setForm({
         logoUrl: updated.config?.logo || '',

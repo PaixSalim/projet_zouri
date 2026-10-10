@@ -24,7 +24,7 @@ import {
     getDaysRemaining,
 } from '../../../utils/helpers';
 import { Plan, Abonnement } from '../types/abonnement';
-import { CASA_STATUSES, PLANS } from "../../../utils/constants";
+import { CASA_STATUSES, PLANS, type PlanDetails } from "../../../utils/constants";
 import { useCasa } from '../../../contexts/CasaContext';
 
 // --- Types ---
@@ -79,7 +79,7 @@ export const useCasaManagement = ({
     });
     const [stats, setStats] = useState<CasaStats | null>(null);
     const [plans, setPlans] = useState<Plan[]>([]);
-    const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+    const [selectedPlan, setSelectedPlan] = useState<PlanDetails | null>(null);
 
     // --- Permissions ---
     const canCreate = useMemo(
@@ -146,8 +146,24 @@ export const useCasaManagement = ({
 
     const loadStats = useCallback(async () => {
         try {
-            const stats = await tenantService.getStats();
-            setStats(stats);
+            const raw = await tenantService.getStats();
+            // Le backend renvoie des clés « status_* » et « plan_* » :
+            // on les traduit dans la forme attendue par l'UI.
+            const statusEntries = Object.entries(raw).filter(([key]) =>
+                key.startsWith('status_')
+            );
+            const total = statusEntries.reduce(
+                (sum, [, value]) => sum + Number(value),
+                0
+            );
+            setStats({
+                total,
+                supprimées: Number(raw.status_ANNULE || 0),
+                activesDerniers30Jours: Number(raw.status_ACTIVE || 0),
+                avecSiteWeb: 0,
+                avecEmail: 0,
+                avecTelephone: 0,
+            });
         } catch (err) {
             console.error('Erreur chargement stats:', err);
         }
@@ -227,13 +243,12 @@ export const useCasaManagement = ({
             setError('');
             setShowForm(true);
 
-            // Charger le plan associé
-            if (casa.abonnementActif?.plan?.id) {
-                const plan = plans.find((p) => p.id === casa.abonnementActif?.plan?.id);
-                if (plan) setSelectedPlan(plan);
+            // Afficher le plan courant dans la carte récapitulative
+            if (casa.plan) {
+                setSelectedPlan(PLANS[casa.plan] || null);
             }
         },
-        [canUpdate, plans]
+        [canUpdate]
     );
 
     const closeForm = useCallback(() => {
@@ -271,12 +286,11 @@ export const useCasaManagement = ({
     // --- Changement de plan ---
     const handlePlanChange = useCallback(
         (event: React.ChangeEvent<HTMLSelectElement>) => {
-            const planId = Number(event.target.value);
-            const selected = plans.find((p) => p.id === planId);
-            setSelectedPlan(selected || null);
-            updateFormField('plan', selected?.typePlan || 'TRIAL');
+            const planKey = event.target.value as TypePlan;
+            setSelectedPlan(PLANS[planKey] || null);
+            updateFormField('plan', planKey);
         },
-        [plans, updateFormField]
+        [updateFormField]
     );
 
     // --- Validation du formulaire ---
@@ -313,11 +327,7 @@ export const useCasaManagement = ({
             if (editing && form.id) {
                 savedCasa = await tenantService.update(form.id, payload);
             } else {
-                const typePlan = (selectedPlan?.typePlan ?? form.plan ?? 'TRIAL') as TypePlan;
-                savedCasa = await tenantService.provisionByAdmin(
-                    payload as TenantProvisioningRequest,
-                    typePlan
-                );
+                savedCasa = await tenantService.create(payload);
             }
 
             const normalized = normalizeCasa(savedCasa);
@@ -394,6 +404,35 @@ export const useCasaManagement = ({
                 'Impossible de supprimer cette entreprise.';
             setError(errorMessage);
             setConfirm({ open: false, item: null, type: null });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // --- Changement de plan d'une organisation ---
+    const handleChangePlan = async (casa: Casa, newPlan: TypePlan) => {
+        if (!casa.id) return;
+        try {
+            setSaving(true);
+            setError('');
+
+            const updated = await tenantService.changePlan(casa.id, newPlan);
+
+            const normalized = normalizeCasa(updated);
+            if (normalized) {
+                setCasas((previous) =>
+                    previous.map((item) => (item.id === normalized.id ? normalized : item))
+                );
+            }
+            loadStats();
+            return updated;
+        } catch (err) {
+            const errorMessage =
+                (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+                (err as Error).message ||
+                'Impossible de changer le plan.';
+            setError(errorMessage);
+            throw err;
         } finally {
             setSaving(false);
         }
@@ -570,6 +609,7 @@ export const useCasaManagement = ({
         handleSubmit,
         handleDelete,
         handleConfirmDelete,
+        handleChangePlan,
         handleProvisionByAdmin,
         handleSelfRegistration,
         handleUploadLogo,

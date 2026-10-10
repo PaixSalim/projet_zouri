@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Plus } from 'lucide-react';
-import CategoryTree from './CategoryTree';
-import Form from './Form';
-import ConfirmDialog from './ConfirmDialog';
+import Table, { Column } from '../../../components/Table.tsx';
+import Form from '../../../components/Form.tsx';
+import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import { useCategories } from '../hooks/useCategories';
+import type { CategorieDTO } from '../types/categorie';
 
 const Categories: React.FC = () => {
   const {
     categories,
-    treeData,
     loading,
     showForm,
     editingCategorie,
@@ -24,43 +24,34 @@ const Categories: React.FC = () => {
     errors,
   } = useCategories();
 
-  const [expandedNodes, setExpandedNodes] = useState<Set<number>>(new Set());
-
-  const toggleNode = (id: number) => {
-    setExpandedNodes((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
-  };
+  const columns: Column<CategorieDTO>[] = [
+    { key: 'id', title: 'ID', width: '70px' },
+    { key: 'codeCategorie', title: 'Code', width: '200px' },
+    { key: 'designation', title: 'Désignation', width: '300px' },
+  ];
 
   return (
     <div className="grid grid-cols-12 gap-6">
-      {/* Header */}
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
           <h2 className="text-lg font-medium truncate mr-5">Gestion des Catégories</h2>
           <button
+            type="button"
             onClick={handleCreate}
-            className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto"
+            className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
           >
-            <Plus className="w-4 h-4 mr-2" />
-            Nouvelle Catégorie
+            <Plus className="w-4 h-4" />
+            <span>Nouvelle Catégorie</span>
           </button>
         </div>
       </div>
 
-      {/* Formulaire */}
       {showForm && (
         <div className="col-span-12">
           <Form
             title={editingCategorie ? 'Modifier la catégorie' : 'Ajouter une catégorie'}
             fields={formFields}
-            initialData={(editingCategorie || { parentId: null }) as unknown as Record<string, unknown>}
+            initialData={(editingCategorie || {}) as Record<string, unknown>}
             onSubmit={(data) => handleFormSubmit(data as unknown as Parameters<typeof handleFormSubmit>[0])}
             onCancel={handleFormCancel}
             submitText={editingCategorie ? 'Mettre à jour' : 'Ajouter'}
@@ -69,7 +60,6 @@ const Categories: React.FC = () => {
         </div>
       )}
 
-      {/* Dialogue de confirmation */}
       <ConfirmDialog
         isOpen={confirm.open}
         title="Supprimer la catégorie"
@@ -78,34 +68,20 @@ const Categories: React.FC = () => {
         onCancel={() => setConfirm({ open: false, item: null })}
       />
 
-      {/* Arborescence des catégories */}
       <div className="col-span-12">
-        <div className="box p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-medium text-gray-700">Arborescence des catégories</h3>
-            {loading && (
-              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-theme-1" />
-            )}
-          </div>
-
-          {loading ? (
-            <div className="text-center py-10">
-              <p className="text-gray-500">Chargement des catégories...</p>
-            </div>
-          ) : treeData.length === 0 ? (
-            <div className="text-center py-10 text-gray-500">
-              <p>Aucune catégorie trouvée</p>
-            </div>
-          ) : (
-            <CategoryTree
-              categories={treeData}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-              expandedNodes={expandedNodes}
-              onToggleNode={toggleNode}
-            />
-          )}
-        </div>
+        <Table
+          data={categories}
+          columns={columns}
+          loading={loading}
+          title="Liste des catégories"
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          searchable={true}
+          searchPlaceholder="Rechercher une catégorie..."
+          emptyMessage="Aucune catégorie trouvée"
+          pagination={true}
+          pageSize={20}
+        />
       </div>
     </div>
   );

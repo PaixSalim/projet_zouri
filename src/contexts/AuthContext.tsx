@@ -8,6 +8,10 @@ import React, {
 } from 'react';
 
 import apiService from '../services/apiService';
+import {
+    clearTenantScope,
+    setTenantScope,
+} from '../services/tenantScope';
 
 import type {
     UtilisateurDTO,
@@ -185,9 +189,9 @@ function buildUserFromProfile(
 
         actif: profile.actif === true,
 
-        casaId: profile.casaId ?? null,
+        casaId: profile.casa?.id ?? null,
 
-        codeCasa:profile.codeCasa ?? null,
+        codeCasa: profile.casa?.codeCasa ?? null,
 
         casa: profile.casa ?? null,
 
@@ -195,7 +199,7 @@ function buildUserFromProfile(
 
         avatar: profile.avatar ?? null,
 
-        photoUrl: profile.photoUrl ?? null,
+        photoUrl: profile.avatar ?? null,
     };
 }
 
@@ -253,6 +257,8 @@ export const AuthProvider: React.FC<
                 'refresh_token'
             );
 
+            clearTenantScope();
+
             setUser(null);
             setIsAuthenticated(false);
 
@@ -301,6 +307,11 @@ export const AuthProvider: React.FC<
                     if (!mounted) {
                         return;
                     }
+
+                    setTenantScope(
+                        userData.casaId,
+                        userData.superAdmin
+                    );
 
                     setUser(userData);
                     setIsAuthenticated(true);
@@ -377,6 +388,11 @@ export const AuthProvider: React.FC<
 
                     const userData =
                         await loadCurrentUser();
+
+                    setTenantScope(
+                        userData.casaId,
+                        userData.superAdmin
+                    );
 
                     setUser(userData);
                     setIsAuthenticated(true);

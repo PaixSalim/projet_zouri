@@ -65,6 +65,10 @@ const UserTable: React.FC<UserTableProps> = ({
                         </th>
 
                         <th className="text-left p-3">
+                            Maison
+                        </th>
+
+                        <th className="text-left p-3">
                             Rôles
                         </th>
 
@@ -115,6 +119,12 @@ const UserTable: React.FC<UserTableProps> = ({
                             </td>
 
                             <td className="p-3">
+                                {user.casa?.intituleCasa ||
+                                    user.codeCasa ||
+                                    '-'}
+                            </td>
+
+                            <td className="p-3">
 
                                 <div className="flex flex-wrap gap-1">
 
@@ -153,20 +163,16 @@ const UserTable: React.FC<UserTableProps> = ({
 
                                     <button
                                         type="button"
-                                        onClick={() =>
-                                            onEdit(user)
-                                        }
-                                        className="px-3 py-1 rounded border"
+                                        onClick={() => onEdit(user)}
+                                        className="px-2 py-1 text-xs bg-blue-50 text-blue-600 hover:bg-blue-100 rounded"
                                     >
                                         Modifier
                                     </button>
 
                                     <button
                                         type="button"
-                                        onClick={() =>
-                                            onDelete(user)
-                                        }
-                                        className="px-3 py-1 rounded border text-red-600"
+                                        onClick={() => onDelete(user)}
+                                        className="px-2 py-1 text-xs bg-red-50 text-red-600 hover:bg-red-100 rounded"
                                     >
                                         Supprimer
                                     </button>
@@ -181,6 +187,7 @@ const UserTable: React.FC<UserTableProps> = ({
                 </tbody>
 
             </table>
+
         </div>
     );
 };

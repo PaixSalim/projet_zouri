@@ -1,4 +1,4 @@
-import apiService from '../../../services/apiService';
+import apiService, { listToPage } from '../../../services/apiService';
 
 import type {
   EntrepotDTO,
@@ -12,27 +12,26 @@ import type {
 
 import type { Page } from '../../tenants/types/api';
 
-const ENTREPOT_ENDPOINT = '/entrepots';
+import type { StockDTO, TypeMvstock } from '../types/stock';
+
+const ENTREPOT_ENDPOINT = '/entrepot';
 const LOCATION_ENDPOINT = '/locations';
+const STOCK_ENDPOINT = '/stock';
 
 const stockService = {
   // ============================================================
   // ENTREPÔTS
   // ============================================================
 
+  // Le backend renvoie une liste : on enveloppe en pseudo-Page.
   async getEntrepots(
     page: number = 0,
-    size: number = 20,
-    sort: string = 'nomEntrepot,asc'
+    size: number = 20
   ): Promise<Page<EntrepotDTO>> {
-    return apiService.get<Page<EntrepotDTO>>(
-      ENTREPOT_ENDPOINT,
-      {
-        page,
-        size,
-        sort,
-      }
+    const list = await apiService.get<EntrepotDTO[]>(
+      ENTREPOT_ENDPOINT
     );
+    return listToPage<EntrepotDTO>(list, page, size);
   },
 
   async getEntrepotById(
@@ -43,11 +42,12 @@ const stockService = {
     );
   },
 
+  // Pas de route « /casa/{id} » : le backend filtre par structure
   async getEntrepotsByCasa(
-    casaId: number
+    _casaId: number
   ): Promise<EntrepotDTO[]> {
     return apiService.get<EntrepotDTO[]>(
-      `${ENTREPOT_ENDPOINT}/casa/${casaId}`
+      ENTREPOT_ENDPOINT
     );
   },
 
@@ -79,7 +79,7 @@ const stockService = {
   },
 
   // ============================================================
-  // LOCATIONS D'UN ENTREPÔT
+  // LOCATIONS D'UN ENTREPÔT (non exposées par le backend actuel)
   // ============================================================
 
   async getLocationsByEntrepot(
@@ -91,7 +91,7 @@ const stockService = {
   },
 
   // ============================================================
-  // LOCATIONS STOCK
+  // LOCATIONS STOCK (non exposées par le backend actuel)
   // ============================================================
 
   async getLocationById(
@@ -134,6 +134,68 @@ const stockService = {
   ): Promise<void> {
     await apiService.delete<void>(
       `${LOCATION_ENDPOINT}/${id}`
+    );
+  },
+
+  // ============================================================
+  // NIVEAUX DE STOCK
+  // ============================================================
+
+  async getStocks(
+    page: number = 0,
+    size: number = 20
+  ): Promise<Page<StockDTO>> {
+    const list = await apiService.get<StockDTO[]>(
+      STOCK_ENDPOINT
+    );
+    return listToPage<StockDTO>(list, page, size);
+  },
+
+  async getStockById(
+    id: number
+  ): Promise<StockDTO> {
+    return apiService.get<StockDTO>(
+      `${STOCK_ENDPOINT}/${id}`
+    );
+  },
+
+  async entreeStock(
+    produitId: number,
+    quantite: number,
+    typeMvstock: TypeMvstock,
+    locationId?: number
+  ): Promise<StockDTO> {
+    const params = new URLSearchParams({
+      produitId: String(produitId),
+      quantite: String(quantite),
+      typeMvstock,
+    });
+    if (locationId != null) {
+      params.set('locationId', String(locationId));
+    }
+    return apiService.post<StockDTO>(
+      `${STOCK_ENDPOINT}/entree?${params.toString()}`,
+      null
+    );
+  },
+
+  async sortieStock(
+    produitId: number,
+    quantite: number,
+    typeMvstock: TypeMvstock,
+    locationId?: number
+  ): Promise<StockDTO> {
+    const params = new URLSearchParams({
+      produitId: String(produitId),
+      quantite: String(quantite),
+      typeMvstock,
+    });
+    if (locationId != null) {
+      params.set('locationId', String(locationId));
+    }
+    return apiService.post<StockDTO>(
+      `${STOCK_ENDPOINT}/sortie?${params.toString()}`,
+      null
     );
   },
 };

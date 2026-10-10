@@ -1,100 +1,51 @@
- export enum TypeProduit {
-    STOCKABLE = 'STOCKABLE',
-    SERVICE = 'SERVICE',
-    CONSOMMABLE = 'CONSOMMABLE'
-  }
+import type { CategorieDTO } from './categorie';
 
-  export interface ProduitDTO {
-    id: number;
-    codeProduit: string;
-    codeBarres: string;
-    libelle: string;
-    description: string;
-    descriptionVente: string;
-    descriptionAchat: string;
-    prixHt: number;
-    prixTtc: number;
-    tauxTva: number;
-    prixAchat: number;
-    prixMoyenPondere: number;
-    devise: string;
-    typeProduit: TypeProduit;
-    typeProduitLabel: string;
-    uniteMesureId: number;
-    uniteMesureCode: string;
-    uniteMesureLibelle: string;
-    uniteMesureSymbole: string;
-    uniteMesureAchatId: number;
-    uniteMesureAchatCode: string;
-    categorieId: number;
-    categorieCode: string;
-    categorieDesignation: string;
-    taxeId: number;
-    taxeLibelle: string;
-    taxeTaux: number;
-    stockTotal: number;
-    stockDisponible: number;
-    stockReserve: number;
-    valeurStock: number;
-    enRupture: boolean;
-    enDessousSeuil: boolean;
-    poids: number;
-    volume: number;
-    gestionParLot: boolean;
-    gestionParSerialNumber: boolean;
-    actif: boolean;
-    peutEtreVendu: boolean;
-    peutEtreAchete: boolean;
-    photoUrl: string;
-    photoContentType: string;
-  }
+export interface TaxeRefDTO {
+  id: number;
+  nomTaxe?: string;
+  taux?: number;
+}
 
-  export interface ProduitCreateRequest {
-    codeProduit?: string;
-    codeBarres?: string;
-    libelle: string;
-    description?: string;
-    descriptionVente?: string;
-    descriptionAchat?: string;
-    prixHt: number;
-    tauxTva?: number;
-    prixAchat: number;
-    typeProduit?: TypeProduit;
-    uniteMesureId?: number;
-    uniteMesureAchatId?: number;
-    categorieId?: number;
-    taxeId?: number;
-    gestionParLot?: boolean;
-    gestionParSerialNumber?: boolean;
-    peutEtreVendu?: boolean;
-    peutEtreAchete?: boolean;
-    poids?: number;
-    volume?: number;
-  }
+export interface ProduitDTO {
+  id: number;
+  codeProduit: string;
+  libelle: string;
+  prixHt: number;
+  prixTtc: number;
+  tauxTva: number;
+  photo?: number | null;
+  categorieDTO: CategorieDTO | null;
+  ligneVentes?: unknown[];
+  ligneCommandeFournisseurDTOS?: unknown[];
+  mvstocks?: unknown[];
+  taxeDTO: TaxeRefDTO | null;
+  casaDTO?: { id: number; codeCasa?: string } | null;
+}
 
-  export interface ProduitUpdateRequest {
-    codeBarres?: string;
-    libelle?: string;
-    description?: string;
-    descriptionVente?: string;
-    descriptionAchat?: string;
-    prixHt?: number;
-    tauxTva?: number;
-    prixAchat?: number;
-    typeProduit?: TypeProduit;
-    uniteMesureId?: number;
-    uniteMesureAchatId?: number;
-    categorieId?: number;
-    taxeId?: number;
-    gestionParLot?: boolean;
-    gestionParSerialNumber?: boolean;
-    actif?: boolean;
-    peutEtreVendu?: boolean;
-    peutEtreAchete?: boolean;
-    poids?: number;
-    volume?: number;
-  }
+export interface ProduitCreateRequest {
+  codeProduit?: string;
+  libelle: string;
+  prixHt: number;
+  prixTtc?: number;
+  tauxTva: number;
+  categorieDTO: { id: number };
+  taxeDTO?: { id: number } | null;
+}
 
-  export interface ProduitFormData extends Partial<ProduitCreateRequest> {
-    id?: number;
-  }
+export interface ProduitUpdateRequest {
+  codeProduit?: string;
+  libelle?: string;
+  prixHt?: number;
+  prixTtc?: number;
+  tauxTva?: number;
+}
+
+export interface ProduitFormData {
+  id?: number;
+  codeProduit?: string;
+  libelle?: string;
+  prixHt?: number;
+  tauxTva?: number;
+  categorieId?: number;
+  taxeId?: number;
+}

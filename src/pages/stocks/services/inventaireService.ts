@@ -1,0 +1,33 @@
+import apiService from '../../../services/apiService';
+import type {
+  InventaireCreateRequest,
+  InventaireDTO,
+} from '../types/inventaire';
+
+const INVENTAIRE_ENDPOINT = '/inventaire';
+
+export const inventaireService = {
+  findAll(): Promise<InventaireDTO[]> {
+    return apiService.get<InventaireDTO[]>(INVENTAIRE_ENDPOINT);
+  },
+
+  findById(id: number): Promise<InventaireDTO> {
+    return apiService.get<InventaireDTO>(`${INVENTAIRE_ENDPOINT}/${id}`);
+  },
+
+  create(request: InventaireCreateRequest): Promise<InventaireDTO> {
+    return apiService.post<InventaireDTO>(INVENTAIRE_ENDPOINT, request);
+  },
+
+  getInventairesEntrepot(entrepotId: number): Promise<InventaireDTO[]> {
+    return apiService.get<InventaireDTO[]>(
+      `${INVENTAIRE_ENDPOINT}/inventaires/${entrepotId}`
+    );
+  },
+
+  delete(id: number): Promise<void> {
+    return apiService.delete<void>(`${INVENTAIRE_ENDPOINT}/${id}`);
+  },
+};
+
+export default inventaireService;

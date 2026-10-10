@@ -1,6 +1,5 @@
 import React, {
     FormEvent,
-    useEffect,
     useState,
 } from 'react';
 
@@ -10,12 +9,17 @@ import type {
     UtilisateurDTO,
     UserFormData,
 } from '../types/user';
+import type { Casa } from '../../tenants/types/casa';
 import RoleMultiSelect from '../components/RoleMultiSelect';
 
 interface UserFormProps {
     user?: UtilisateurDTO | null;
     roles: RoleDTO[];
     rolesLoading?: boolean;
+
+    casas?: Casa[];
+    casasLoading?: boolean;
+    isSuperAdmin?: boolean;
 
     initialData: UserFormData;
 
@@ -32,6 +36,9 @@ const UserForm: React.FC<UserFormProps> = ({
     user,
     roles,
     rolesLoading = false,
+    casas = [],
+    casasLoading = false,
+    isSuperAdmin = false,
     initialData,
     onSubmit,
     onCancel,
@@ -45,11 +52,6 @@ const UserForm: React.FC<UserFormProps> = ({
 
     const [errors, setErrors] =
         useState<Record<string, string>>({});
-
-    useEffect(() => {
-        setFormData(initialData);
-        setErrors({});
-    }, [initialData]);
 
     const updateField = <
         K extends keyof UserFormData
@@ -120,6 +122,14 @@ const UserForm: React.FC<UserFormProps> = ({
         if (formData.poste.length > 50) {
             nextErrors.poste =
                 'Le poste ne doit pas dépasser 50 caractères.';
+        }
+
+        if (
+            isSuperAdmin &&
+            formData.casaId == null
+        ) {
+            nextErrors.casaId =
+                'Veuillez sélectionner une maison.';
         }
 
         setErrors(nextErrors);
@@ -330,6 +340,57 @@ const UserForm: React.FC<UserFormProps> = ({
                     </p>
                 )}
             </div>
+
+            {/* ==================================================
+             * CASA (super admin uniquement)
+             * ================================================== */}
+
+            {isSuperAdmin && (
+                <div>
+                    <label className="block mb-1 font-medium">
+                        Maison *
+                    </label>
+
+                    <select
+                        value={formData.casaId ?? ''}
+                        disabled={loading || casasLoading}
+                        onChange={(event) =>
+                            updateField(
+                                'casaId',
+                                event.target.value
+                                    ? Number(event.target.value)
+                                    : null
+                            )
+                        }
+                        className="w-full border rounded px-3 py-2"
+                        required
+                    >
+                        <option value="">
+                            {casasLoading
+                                ? 'Chargement des maisons...'
+                                : 'Sélectionner une maison'}
+                        </option>
+
+                        {casas.map((casa) => (
+                            <option
+                                key={casa.id}
+                                value={casa.id}
+                            >
+                                {casa.intituleCasa}
+                                {casa.codeCasa
+                                    ? ` (${casa.codeCasa})`
+                                    : ''}
+                            </option>
+                        ))}
+                    </select>
+
+                    {errors.casaId && (
+                        <p className="text-sm text-red-500 mt-1">
+                            {errors.casaId}
+                        </p>
+                    )}
+                </div>
+            )}
 
             {/* ==================================================
              * ROLES
