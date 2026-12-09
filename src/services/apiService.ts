@@ -163,9 +163,11 @@ export const apiService = {
             apiService
                 .getList<unknown>('/fournisseurs', params)
                 .catch(() => []),
-            apiService
-                .getList<unknown>('/produits', params)
-                .catch(() => []),
+            casaId != null
+                ? apiService
+                      .getList<unknown>('/produits', params)
+                      .catch(() => [])
+                : Promise.resolve([]),
             apiService
                 .getList<unknown>('/rh/employes', params)
                 .catch(() => []),
@@ -178,9 +180,11 @@ export const apiService = {
             apiService
                 .getList<unknown>('/commandes-fournisseur', params)
                 .catch(() => []),
-            apiService
-                .getList<unknown>('/stocks/alertes', params)
-                .catch(() => []),
+            casaId != null
+                ? apiService
+                      .getList<unknown>('/stocks/alertes', params)
+                      .catch(() => [])
+                : Promise.resolve([]),
         ]);
 
         type VenteLike = {
