@@ -6,11 +6,11 @@ import type {
   VenteUpdateRequest,
 } from '../types/vente';
 
-const ENDPOINT = '/vente';
+const ENDPOINT = '/ventes';
 
 export const venteService = {
   async findAll(): Promise<VenteDTO[]> {
-    return apiService.get<VenteDTO[]>(ENDPOINT);
+    return apiService.getList<VenteDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<VenteDTO> {

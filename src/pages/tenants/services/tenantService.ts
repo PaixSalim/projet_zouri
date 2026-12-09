@@ -11,9 +11,9 @@ import { Page } from '../types/api';
 import type { UtilisateurDTO } from '../../users/types/user';
 
 // Endpoints
-const CASA_ENDPOINT = '/casa';
-const SEARCH_ENDPOINT = '/casa/search';
-const STATS_ENDPOINT = '/casa/stats';
+const CASA_ENDPOINT = '/casas';
+const SEARCH_ENDPOINT = '/casas/search';
+const STATS_ENDPOINT = '/casas/stats';
 
 export const tenantService = {
     
@@ -42,7 +42,7 @@ export const tenantService = {
      * et on renvoie sa casa.
      */
     getUserCasa: async (): Promise<CasaDTO | null> => {
-        const profile = await apiService.get<UtilisateurDTO>('/user/me');
+        const profile = await apiService.get<UtilisateurDTO>('/users/me');
         return profile.casa ?? null;
     },
 
@@ -133,7 +133,7 @@ export const tenantService = {
 
     // Récupérer les plans disponibles
     getPlans: (): Promise<Plan[]> => {
-        return apiService.get<Plan[]>('/plans');
+        return apiService.getList<Plan>('/plans');
     },
 };
 

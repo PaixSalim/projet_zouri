@@ -5,11 +5,11 @@ import type {
   SeuilAlerteUpdateRequest,
 } from '../types/seuil';
 
-const SEUIL_ENDPOINT = '/seuil';
+const SEUIL_ENDPOINT = '/seuils';
 
 export const seuilAlerteService = {
   findAll(): Promise<SeuilAlerteDTO[]> {
-    return apiService.get<SeuilAlerteDTO[]>(SEUIL_ENDPOINT);
+    return apiService.getList<SeuilAlerteDTO>(SEUIL_ENDPOINT);
   },
 
   findById(id: number): Promise<SeuilAlerteDTO> {

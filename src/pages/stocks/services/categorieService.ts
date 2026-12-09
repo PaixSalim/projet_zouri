@@ -6,7 +6,7 @@ import {
   CategorieUpdateRequest,
 } from '../types/categorie';
 
-const CATEGORIE_ENDPOINT = '/categorie';
+const CATEGORIE_ENDPOINT = '/categories';
 
 export const categorieService = {
   // Créer une catégorie
@@ -26,7 +26,7 @@ export const categorieService = {
 
   // Pas de route « /code/{code} » : filtrage local.
   findByCode: async (code: string): Promise<CategorieDTO> => {
-    const list = await apiService.get<CategorieDTO[]>(CATEGORIE_ENDPOINT);
+    const list = await apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
     const found = list.find((c) => c.codeCategorie === code);
     if (!found) {
       throw new Error('Catégorie introuvable');
@@ -36,22 +36,22 @@ export const categorieService = {
 
   // Lister toutes les catégories
   findAll: (): Promise<CategorieDTO[]> => {
-    return apiService.get<CategorieDTO[]>(CATEGORIE_ENDPOINT);
+    return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
   },
 
   // Pas de route « /casa/{id} » : le backend filtre par structure
   findByCasa: (_casaId: number): Promise<CategorieDTO[]> => {
-    return apiService.get<CategorieDTO[]>(CATEGORIE_ENDPOINT);
+    return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
   },
 
   // Lister toutes les catégories pour superadmin
   findAllCategorie: (): Promise<CategorieDTO[]> => {
-    return apiService.get<CategorieDTO[]>(CATEGORIE_ENDPOINT);
+    return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
   },
 
   // Pas de route « sous-catégories » : on renvoie la liste complète
   findSousCategories: (): Promise<CategorieDTO[]> => {
-    return apiService.get<CategorieDTO[]>(CATEGORIE_ENDPOINT);
+    return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
   },
 
   // Supprimer une catégorie

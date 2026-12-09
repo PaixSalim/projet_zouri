@@ -3,6 +3,7 @@ import axios, { AxiosInstance, AxiosError, AxiosRequestConfig } from 'axios';
 
 import type { Page } from '../pages/tenants/types/api';
 import {
+    getTenantCasaId,
     scopeTenantPayload,
     scopeTenantResponse,
 } from './tenantScope';
@@ -44,13 +45,19 @@ export interface LoginResponse {
  * INTERCEPTEURS
  * ============================================================ */
 
-// Ajoute le token JWT à chaque requête.
+// Ajoute le token JWT et la Casa ciblée à chaque requête.
 apiClient.interceptors.request.use(
     (config) => {
         const token = localStorage.getItem('token');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
+
+        const casaId = getTenantCasaId();
+        if (casaId != null) {
+            config.headers['X-Casa-ID'] = String(casaId);
+        }
+
         return config;
     },
     (error) => Promise.reject(error)
@@ -62,7 +69,7 @@ apiClient.interceptors.response.use(
     (error: AxiosError) => {
         if (error.response?.status === 401) {
             const isLoginRequest =
-                error.config?.url?.includes('/user/login');
+                error.config?.url?.includes('/users/login');
 
             if (
                 !isLoginRequest &&
@@ -104,7 +111,7 @@ export const apiService = {
     // ---------------------------------------------------------
 
     async login(credentials: LoginCredentials): Promise<LoginResponse> {
-        const response = await apiClient.post<LoginResponse>('/user/login', credentials);
+        const response = await apiClient.post<LoginResponse>('/users/login', credentials);
         const data = response.data;
 
         if (data.access_token) {
@@ -118,7 +125,7 @@ export const apiService = {
 
     async logout(): Promise<void> {
         try {
-            await apiClient.post('/user/logout', null);
+            await apiClient.post('/users/logout', null);
         } finally {
             this.setToken(null);
             localStorage.removeItem('refresh_token');
@@ -126,7 +133,7 @@ export const apiService = {
     },
 
     async getCurrentUser<T>(): Promise<T> {
-        const response = await apiClient.get<T>('/user/me');
+        const response = await apiClient.get<T>('/users/me');
         return response.data;
     },
 
@@ -135,30 +142,129 @@ export const apiService = {
     // ---------------------------------------------------------
 
     async getDashboard(
-        suffix = ''
-    ): Promise<Record<string, number>> {
-        const [produits, employes, utilisateurs, ventes] =
-            await Promise.all([
-                apiService
-                    .get<unknown[]>(`/produit${suffix}`)
-                    .catch(() => []),
-                apiService
-                    .get<unknown[]>(`/employe${suffix}`)
-                    .catch(() => []),
-                apiService
-                    .get<unknown[]>(`/user${suffix}`)
-                    .catch(() => []),
-                apiService
-                    .get<unknown[]>(`/vente${suffix}`)
-                    .catch(() => []),
-            ]);
+        casaId?: number | null
+    ): Promise<Record<string, unknown>> {
+        const params =
+            casaId != null ? { casaId } : undefined;
+
+        const [
+            clients,
+            fournisseurs,
+            produits,
+            employes,
+            utilisateurs,
+            ventes,
+            commandes,
+            alertes,
+        ] = await Promise.all([
+            apiService
+                .getList<unknown>('/clients', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/fournisseurs', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/produits', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/rh/employes', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/users/all', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/ventes', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/commandes-fournisseur', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/stocks/alertes', params)
+                .catch(() => []),
+        ]);
+
+        type VenteLike = {
+            id: number;
+            codeVente?: string;
+            dateVente?: string;
+            montantTotal?: number | null;
+            statutVente?: string;
+            client?: { nomClient?: string } | null;
+        };
+
+        const ventesList = ventes as VenteLike[];
+        const now = new Date();
+
+        const caTotal = ventesList
+            .filter((v) => v.statutVente !== 'ANNULEE')
+            .reduce(
+                (sum, v) => sum + (v.montantTotal ?? 0),
+                0
+            );
+
+        const ventesMois = ventesList.filter((v) => {
+            if (!v.dateVente) {
+                return false;
+            }
+            const date = new Date(v.dateVente);
+            return (
+                date.getMonth() === now.getMonth() &&
+                date.getFullYear() === now.getFullYear()
+            );
+        });
+
+        const caMois = ventesMois
+            .filter((v) => v.statutVente !== 'ANNULEE')
+            .reduce(
+                (sum, v) => sum + (v.montantTotal ?? 0),
+                0
+            );
+
+        const dernieresVentes = ventesList
+            .slice()
+            .sort((a, b) => {
+                const da = a.dateVente
+                    ? new Date(a.dateVente).getTime()
+                    : 0;
+                const db = b.dateVente
+                    ? new Date(b.dateVente).getTime()
+                    : 0;
+                return db - da;
+            })
+            .slice(0, 10)
+            .map((v) => ({
+                id: v.id,
+                codeVente: v.codeVente ?? '',
+                dateVente: v.dateVente ?? '',
+                client: v.client?.nomClient ?? null,
+                montantTotal: v.montantTotal ?? 0,
+                statut: v.statutVente ?? '',
+            }));
+
+        const commandesEnAttente = (
+            commandes as Array<{ etatCom?: string }>
+        ).filter(
+            (c) =>
+                c.etatCom === 'BROUILLON' ||
+                c.etatCom === 'CONFIRME'
+        ).length;
 
         return {
+            clientsCount: clients.length,
+            fournisseursCount: fournisseurs.length,
             produitsCount: produits.length,
             employesCount: employes.length,
             utilisateursCount: utilisateurs.length,
-            ventesCount: ventes.length,
-            ventesMoisCount: ventes.length,
+            ventesCount: ventesList.length,
+
+            chiffreAffairesTotal: caTotal,
+            chiffreAffairesMois: caMois,
+            ventesMoisCount: ventesMois.length,
+
+            produitsEnAlerte: alertes.length,
+            commandesEnAttente,
+
+            dernieresVentes,
         };
     },
 
@@ -172,6 +278,37 @@ export const apiService = {
     ): Promise<T> {
         const response = await apiClient.get<T>(endpoint, { params });
         return scopeTenantResponse<T>(endpoint, response.data);
+    },
+
+    async getList<T>(
+        endpoint: string,
+        params?: Record<string, unknown>
+    ): Promise<T[]> {
+        const response = await apiClient.get<unknown>(endpoint, {
+            params: { page: 0, size: 1000, ...params },
+        });
+
+        const data = scopeTenantResponse<unknown>(
+            endpoint,
+            response.data
+        );
+
+        if (Array.isArray(data)) {
+            return data as T[];
+        }
+
+        if (
+            data != null &&
+            typeof data === 'object' &&
+            Array.isArray(
+                (data as Record<string, unknown>).content
+            )
+        ) {
+            return (data as Record<string, unknown>)
+                .content as T[];
+        }
+
+        return [];
     },
 
     async post<T>(

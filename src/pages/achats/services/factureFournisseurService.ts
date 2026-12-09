@@ -4,11 +4,11 @@ import type {
   FactureFournisseurRequest,
 } from '../types/achat';
 
-const ENDPOINT = '/facture-fournisseur';
+const ENDPOINT = '/factures-fournisseur';
 
 export const factureFournisseurService = {
   async findAll(): Promise<FactureFournisseurDTO[]> {
-    return apiService.get<FactureFournisseurDTO[]>(ENDPOINT);
+    return apiService.getList<FactureFournisseurDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<FactureFournisseurDTO> {

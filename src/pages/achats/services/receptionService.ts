@@ -5,11 +5,11 @@ import type {
   ReceptionUpdateRequest,
 } from '../types/achat';
 
-const ENDPOINT = '/reception';
+const ENDPOINT = '/receptions';
 
 export const receptionService = {
   async findAll(): Promise<ReceptionDTO[]> {
-    return apiService.get<ReceptionDTO[]>(ENDPOINT);
+    return apiService.getList<ReceptionDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<ReceptionDTO> {

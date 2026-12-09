@@ -5,11 +5,11 @@ import type {
   FichePaieUpdateRequest,
 } from '../types/rh';
 
-const ENDPOINT = '/fiche-paie';
+const ENDPOINT = '/rh/fiches-paie';
 
 export const fichePaieService = {
   async findAll(): Promise<FichePaieDTO[]> {
-    return apiService.get<FichePaieDTO[]>(ENDPOINT);
+    return apiService.getList<FichePaieDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<FichePaieDTO> {

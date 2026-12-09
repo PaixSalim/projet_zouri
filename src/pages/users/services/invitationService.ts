@@ -8,7 +8,7 @@ const ENDPOINT = '/invitation';
 
 export const invitationService = {
   async getAll(): Promise<InvitationDTO[]> {
-    return apiService.get<InvitationDTO[]>(ENDPOINT);
+    return apiService.getList<InvitationDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<InvitationDTO> {

@@ -4,11 +4,11 @@ import type {
   JournalTresorerieRequest,
 } from '../types/finance';
 
-const ENDPOINT = '/jt';
+const ENDPOINT = '/comptabilite/tresorerie';
 
 export const journalTresorerieService = {
   async findAll(): Promise<JournalTresorerieDTO[]> {
-    return apiService.get<JournalTresorerieDTO[]>(ENDPOINT);
+    return apiService.getList<JournalTresorerieDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<JournalTresorerieDTO> {

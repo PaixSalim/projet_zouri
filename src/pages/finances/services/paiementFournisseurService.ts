@@ -5,11 +5,11 @@ import type {
   PaiementFournisseurRequest,
 } from '../types/finance';
 
-const ENDPOINT = '/pf';
+const ENDPOINT = '/comptabilite/paiements-fournisseurs';
 
 export const paiementFournisseurService = {
   async findAll(): Promise<PaiementFournisseurDTO[]> {
-    return apiService.get<PaiementFournisseurDTO[]>(ENDPOINT);
+    return apiService.getList<PaiementFournisseurDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<PaiementFournisseurDTO> {

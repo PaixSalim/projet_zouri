@@ -9,6 +9,7 @@ import { z } from 'zod';
 import userService from '../services/userService';
 
 import { useCasa } from '../../../contexts/CasaContext';
+import { useAuth } from '../../../contexts/AuthContext.tsx';
 
 import {
     utilisateurCreateSchema,
@@ -35,6 +36,7 @@ export const useUsers = (
     const pageSize = options.pageSize ?? 20;
 
     const { casaId } = useCasa();
+    const { isSuperAdmin } = useAuth();
 
     /* ========================================================
      * STATE
@@ -134,8 +136,9 @@ export const useUsers = (
             try {
                 setRolesLoading(true);
 
-                const result =
-                    await userService.findCasaRoles();
+                const result = isSuperAdmin()
+                    ? await userService.findAllRole()
+                    : await userService.findCasaRoles();
 
                 setRoles(result ?? []);
             } catch (err) {
@@ -144,28 +147,12 @@ export const useUsers = (
                     err
                 );
 
-                /*
-                 * Fallback sur /roles si /roles/casa
-                 * n'est pas disponible.
-                 */
-                try {
-                    const result =
-                        await userService.findAllRole();
-
-                    setRoles(result ?? []);
-                } catch (fallbackError) {
-                    console.error(
-                        'Erreur chargement rôles fallback:',
-                        fallbackError
-                    );
-
-                    setRoles([]);
-                }
+                setRoles([]);
             } finally {
                 setRolesLoading(false);
             }
         },
-        []
+        [isSuperAdmin]
     );
 
     /* ========================================================

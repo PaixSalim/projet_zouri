@@ -24,7 +24,7 @@ export interface UniteMesureUpdateRequest {
 export const uniteMesureService = {
 
   async findAll(): Promise<UniteMesureDTO[]> {
-    return await apiService.get<UniteMesureDTO[]>(
+    return await apiService.getList<UniteMesureDTO>(
       '/unites-mesure'
     );
   },

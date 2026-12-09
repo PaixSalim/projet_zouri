@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Casa } from '../pages/tenants/types/casa';
+import { setTenantScope } from '../services/tenantScope';
 
 // --- Types ---
 interface CasaContextType {
@@ -27,8 +28,19 @@ export const CasaProvider: React.FC<CasaProviderProps> = ({
   initialCasa = null,
 }) => {
   
-  const [casaId, setCasaId] = useState<number | null>(initialCasaId);
+  const [casaId, setCasaIdState] = useState<number | null>(() => {
+    if (initialCasaId !== null) {
+      return initialCasaId;
+    }
+    const savedCasaId = localStorage.getItem('casaId');
+    return savedCasaId ? Number(savedCasaId) : null;
+  });
   const [casa, setCasa] = useState<Casa | null>(initialCasa);
+
+  const setCasaId = (id: number | null): void => {
+    setCasaIdState(id);
+    setTenantScope(id);
+  };
 
   // Fonction pour vérifier si une casa est sélectionnée
   const hasCasa = (): boolean => casaId !== null;
@@ -39,24 +51,16 @@ export const CasaProvider: React.FC<CasaProviderProps> = ({
     setCasa(null);
   };
 
-  // Sauvegarder dans localStorage (optionnel)
+  // Synchronise le périmètre API (en-tête X-Casa-ID) et localStorage.
   useEffect(() => {
+    setTenantScope(casaId);
+
     if (casaId !== null) {
       localStorage.setItem('casaId', casaId.toString());
     } else {
       localStorage.removeItem('casaId');
     }
   }, [casaId]);
-
-  // Charger depuis localStorage (optionnel)
-  useEffect(() => {
-    if (initialCasaId === null && initialCasa === null) {
-      const savedCasaId = localStorage.getItem('casaId');
-      if (savedCasaId) {
-        setCasaId(Number(savedCasaId));
-      }
-    }
-  }, [initialCasaId, initialCasa]);
 
   return (
     <CasaContext.Provider

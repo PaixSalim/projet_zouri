@@ -203,6 +203,16 @@ function buildUserFromProfile(
     };
 }
 
+function resolveScopeCasaId(user: AuthUser): number | null {
+    if (!user.superAdmin) {
+        return user.casaId;
+    }
+
+    const saved = localStorage.getItem('casaId');
+
+    return saved ? Number(saved) : null;
+}
+
 /* ============================================================
  * PROVIDER
  * ============================================================ */
@@ -309,7 +319,7 @@ export const AuthProvider: React.FC<
                     }
 
                     setTenantScope(
-                        userData.casaId,
+                        resolveScopeCasaId(userData),
                         userData.superAdmin
                     );
 
@@ -390,7 +400,7 @@ export const AuthProvider: React.FC<
                         await loadCurrentUser();
 
                     setTenantScope(
-                        userData.casaId,
+                        resolveScopeCasaId(userData),
                         userData.superAdmin
                     );
 

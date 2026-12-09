@@ -1,5 +1,8 @@
 import apiService, { listToPage } from '../../../services/apiService';
-import { getTenantCasaId } from '../../../services/tenantScope';
+import {
+    getTenantCasaId,
+    isSuperAdminScope,
+} from '../../../services/tenantScope';
 
 import type {
     PermissionDTO,
@@ -10,9 +13,9 @@ import type {
     UserPage,
 } from '../types/user';
 
-const USER_ENDPOINT = '/user';
-const ROLE_ENDPOINT = '/role';
-const PERMISSION_ENDPOINT = '/permission';
+const USER_ENDPOINT = '/users';
+const ROLE_ENDPOINT = '/roles';
+const PERMISSION_ENDPOINT = '/permissions';
 
 const userService = {
 
@@ -87,8 +90,8 @@ const userService = {
         q?: string,
         casaId?: number | null
     ): Promise<UserPage> {
-        const list = await apiService.get<UtilisateurDTO[]>(
-            USER_ENDPOINT
+        const list = await apiService.getList<UtilisateurDTO>(
+            `${USER_ENDPOINT}/all`
         );
 
         const scoped =
@@ -129,23 +132,23 @@ const userService = {
      * ======================================================== */
 
     /*
-     * POST /user/pwd_forget?email=... : génère un code de
+     * POST /users/pwd-forget?email=... : génère un code de
      * réinitialisation (token) côté serveur.
      */
     async requestPasswordReset(email: string): Promise<void> {
         await apiService.post<void>(
-            `${USER_ENDPOINT}/pwd_forget?email=${encodeURIComponent(email)}`,
+            `${USER_ENDPOINT}/pwd-forget?email=${encodeURIComponent(email)}`,
             null
         );
     },
 
     /*
-     * POST /user/reset_pwd?token=...&newPwd=... : valide le code
+     * POST /users/reset-pwd?token=...&newPwd=... : valide le code
      * reçu (email) et met à jour le mot de passe.
      */
     async resetPassword(token: string, newPwd: string): Promise<void> {
         await apiService.post<void>(
-            `${USER_ENDPOINT}/reset_pwd?token=${encodeURIComponent(token)}` +
+            `${USER_ENDPOINT}/reset-pwd?token=${encodeURIComponent(token)}` +
                 `&newPwd=${encodeURIComponent(newPwd)}`,
             null
         );
@@ -176,7 +179,7 @@ const userService = {
     },
 
     async findAllRole(): Promise<RoleDTO[]> {
-        return apiService.get<RoleDTO[]>(
+        return apiService.getList<RoleDTO>(
             ROLE_ENDPOINT
         );
     },
@@ -184,10 +187,19 @@ const userService = {
     /*
      * Le backend rattache automatiquement les rôles à la
      * structure de l'utilisateur courant (sécurité serveur).
+     * Le SuperAdmin n'étant rattaché à aucune Casa, on
+     * utilise la liste complète des rôles.
      */
     async findCasaRoles(): Promise<RoleDTO[]> {
-        return apiService.get<RoleDTO[]>(
-            ROLE_ENDPOINT
+        if (
+            isSuperAdminScope() ||
+            getTenantCasaId() == null
+        ) {
+            return apiService.getList<RoleDTO>(ROLE_ENDPOINT);
+        }
+
+        return apiService.getList<RoleDTO>(
+            `${ROLE_ENDPOINT}/casa`
         );
     },
 
@@ -202,7 +214,7 @@ const userService = {
      * ======================================================== */
 
     async findPermissions(): Promise<PermissionDTO[]> {
-        return apiService.get<PermissionDTO[]>(
+        return apiService.getList<PermissionDTO>(
             PERMISSION_ENDPOINT
         );
     },
@@ -212,7 +224,7 @@ const userService = {
      * l'ensemble des permissions.
      */
     async findEligiblePermissions(): Promise<PermissionDTO[]> {
-        return apiService.get<PermissionDTO[]>(
+        return apiService.getList<PermissionDTO>(
             PERMISSION_ENDPOINT
         );
     },

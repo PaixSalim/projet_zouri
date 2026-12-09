@@ -131,9 +131,7 @@ const Dashboard: React.FC = () => {
       setLoading(true);
 
       try {
-        const params = casaId ? `?casaId=${casaId}` : '';
-
-        const result = await apiService.getDashboard(params);
+        const result = await apiService.getDashboard(casaId);
 
         setData(result as DashboardData);
       } catch (e) {

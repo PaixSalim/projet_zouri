@@ -1,11 +1,11 @@
 import apiService from '../../../services/apiService';
 import type { PresenceDTO, PresenceRequest } from '../types/rh';
 
-const ENDPOINT = '/presence';
+const ENDPOINT = '/rh/presences';
 
 export const presenceService = {
   async findAll(): Promise<PresenceDTO[]> {
-    return apiService.get<PresenceDTO[]>(ENDPOINT);
+    return apiService.getList<PresenceDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<PresenceDTO> {

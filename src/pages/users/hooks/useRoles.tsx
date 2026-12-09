@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import roleService from '../services/userService';
+import { useAuth } from '../../../contexts/AuthContext.tsx';
 import type { RoleDTO, PermissionDTO, RoleFormData
 } from '../types/user';
 
 export const useRoles = () => {
+    const { isSuperAdmin } = useAuth();
     const [roles, setRoles] = useState<RoleDTO[]>([]);
     const [permissions, setPermissions] = useState<PermissionDTO[]>([]);
     const [loading, setLoading] = useState(false);
@@ -19,7 +21,9 @@ export const useRoles = () => {
         setError(null);
 
         try {
-            const data = await roleService.findCasaRoles();
+            const data = isSuperAdmin()
+                ? await roleService.findAllRole()
+                : await roleService.findCasaRoles();
             setRoles(data);
         } catch (err) {
             console.error('Erreur lors du chargement des rôles :', err);
@@ -27,7 +31,7 @@ export const useRoles = () => {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [isSuperAdmin]);
 
     /**
      * Charger toutes les permissions disponibles

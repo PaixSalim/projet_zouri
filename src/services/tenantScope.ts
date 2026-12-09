@@ -19,7 +19,11 @@ export function getTenantCasaId(): number | null {
 }
 
 export function isTenantScoped(): boolean {
-    return currentCasaId != null && !currentSuperAdmin;
+    return currentCasaId != null;
+}
+
+export function isSuperAdminScope(): boolean {
+    return currentSuperAdmin;
 }
 
 function integer(value: unknown): number | null {
@@ -40,14 +44,14 @@ function itemCasaId(item: Record<string, unknown>): number | null {
 }
 
 function isCasaListUrl(path: string): boolean {
-    return path === '/casa' || path === '/casa/search';
+    return path === '/casas' || path === '/casas/search';
 }
 
 function isExemptPayloadUrl(path: string): boolean {
-    if (isCasaListUrl(path) || /^\/casa\//.test(path)) {
+    if (isCasaListUrl(path) || /^\/casas\//.test(path)) {
         return true;
     }
-    if (/^\/user\/(login|logout|refresh|pwd_forget|reset_pwd)$/.test(path)) {
+    if (/^\/users\/(login|logout|refresh|pwd-forget|reset-pwd|me|activate|confirm-email)$/.test(path)) {
         return true;
     }
     return /^\/(plan|permission)(\/|$)/.test(path);

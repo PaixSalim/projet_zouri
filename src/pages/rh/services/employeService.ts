@@ -1,11 +1,11 @@
 import apiService from '../../../services/apiService';
 import type { EmployeDTO, EmployeRequest, EmployeUpdateRequest } from '../types/rh';
 
-const ENDPOINT = '/employe';
+const ENDPOINT = '/rh/employes';
 
 export const employeService = {
   async findAll(): Promise<EmployeDTO[]> {
-    return apiService.get<EmployeDTO[]>(ENDPOINT);
+    return apiService.getList<EmployeDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<EmployeDTO> {

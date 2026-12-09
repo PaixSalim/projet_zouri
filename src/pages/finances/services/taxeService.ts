@@ -5,11 +5,11 @@ import type {
   TaxeUpdateRequest,
 } from '../types/finance';
 
-const TAXE_ENDPOINT = '/taxe';
+const TAXE_ENDPOINT = '/comptabilite/taxes';
 
 export const taxeService = {
   findAll(): Promise<TaxeDTO[]> {
-    return apiService.get<TaxeDTO[]>(TAXE_ENDPOINT);
+    return apiService.getList<TaxeDTO>(TAXE_ENDPOINT);
   },
 
   findById(id: number): Promise<TaxeDTO> {

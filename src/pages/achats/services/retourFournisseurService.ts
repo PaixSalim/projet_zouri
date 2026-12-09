@@ -5,11 +5,11 @@ import type {
   RetourFournisseurUpdateRequest,
 } from '../types/achat';
 
-const ENDPOINT = '/back-fournisseur';
+const ENDPOINT = '/retours-fournisseur';
 
 export const retourFournisseurService = {
   async findAll(): Promise<RetourFournisseurDTO[]> {
-    return apiService.get<RetourFournisseurDTO[]>(ENDPOINT);
+    return apiService.getList<RetourFournisseurDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<RetourFournisseurDTO> {

@@ -6,11 +6,11 @@ import type {
   FactureUpdateRequest,
 } from '../types/vente';
 
-const ENDPOINT = '/facture';
+const ENDPOINT = '/factures';
 
 export const factureService = {
   async findAll(): Promise<FactureDTO[]> {
-    return apiService.get<FactureDTO[]>(ENDPOINT);
+    return apiService.getList<FactureDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<FactureDTO> {

@@ -53,7 +53,7 @@ export const factureAbonnementService = {
   },
 
   async getPaiements(factureId: number): Promise<PaiementAbonnementDTO[]> {
-    return apiService.get<PaiementAbonnementDTO[]>(
+    return apiService.getList<PaiementAbonnementDTO>(
       `${ENDPOINT}/${factureId}/paiements`
     );
   },

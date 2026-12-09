@@ -5,11 +5,11 @@ import type {
   StatutCongeType,
 } from '../types/rh';
 
-const ENDPOINT = '/conge';
+const ENDPOINT = '/rh/conges';
 
 export const congeService = {
   async findAll(): Promise<CongeDTO[]> {
-    return apiService.get<CongeDTO[]>(ENDPOINT);
+    return apiService.getList<CongeDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<CongeDTO> {

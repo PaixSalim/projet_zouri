@@ -5,11 +5,11 @@ const ENDPOINT = '/plans';
 
 export const planService = {
   async findAll(): Promise<PlanDTO[]> {
-    return apiService.get<PlanDTO[]>(ENDPOINT);
+    return apiService.getList<PlanDTO>(ENDPOINT);
   },
 
   async findAllActifs(): Promise<PlanDTO[]> {
-    return apiService.get<PlanDTO[]>(`${ENDPOINT}/actifs`);
+    return apiService.getList<PlanDTO>(`${ENDPOINT}/actifs`);
   },
 
   async findById(id: number): Promise<PlanDTO> {

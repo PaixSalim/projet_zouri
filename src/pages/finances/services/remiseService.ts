@@ -1,11 +1,11 @@
 import apiService from '../../../services/apiService';
 import type { RemiseDTO, RemiseRequest } from '../types/finance';
 
-const ENDPOINT = '/remise';
+const ENDPOINT = '/comptabilite/remises';
 
 export const remiseService = {
   async findAll(): Promise<RemiseDTO[]> {
-    return apiService.get<RemiseDTO[]>(ENDPOINT);
+    return apiService.getList<RemiseDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<RemiseDTO> {

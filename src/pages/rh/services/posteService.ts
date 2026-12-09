@@ -1,11 +1,11 @@
 import apiService from '../../../services/apiService';
 import type { PosteDTO, PosteRequest } from '../types/rh';
 
-const ENDPOINT = '/poste';
+const ENDPOINT = '/rh/postes';
 
 export const posteService = {
   async findAll(): Promise<PosteDTO[]> {
-    return apiService.get<PosteDTO[]>(ENDPOINT);
+    return apiService.getList<PosteDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<PosteDTO> {

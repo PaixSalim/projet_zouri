@@ -4,11 +4,11 @@ import type {
   InventaireDTO,
 } from '../types/inventaire';
 
-const INVENTAIRE_ENDPOINT = '/inventaire';
+const INVENTAIRE_ENDPOINT = '/inventaires';
 
 export const inventaireService = {
   findAll(): Promise<InventaireDTO[]> {
-    return apiService.get<InventaireDTO[]>(INVENTAIRE_ENDPOINT);
+    return apiService.getList<InventaireDTO>(INVENTAIRE_ENDPOINT);
   },
 
   findById(id: number): Promise<InventaireDTO> {
@@ -20,7 +20,7 @@ export const inventaireService = {
   },
 
   getInventairesEntrepot(entrepotId: number): Promise<InventaireDTO[]> {
-    return apiService.get<InventaireDTO[]>(
+    return apiService.getList<InventaireDTO>(
       `${INVENTAIRE_ENDPOINT}/inventaires/${entrepotId}`
     );
   },

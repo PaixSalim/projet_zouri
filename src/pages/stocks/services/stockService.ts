@@ -14,9 +14,9 @@ import type { Page } from '../../tenants/types/api';
 
 import type { StockDTO, TypeMvstock } from '../types/stock';
 
-const ENTREPOT_ENDPOINT = '/entrepot';
+const ENTREPOT_ENDPOINT = '/entrepots';
 const LOCATION_ENDPOINT = '/locations';
-const STOCK_ENDPOINT = '/stock';
+const STOCK_ENDPOINT = '/stocks';
 
 const stockService = {
   // ============================================================
@@ -28,7 +28,7 @@ const stockService = {
     page: number = 0,
     size: number = 20
   ): Promise<Page<EntrepotDTO>> {
-    const list = await apiService.get<EntrepotDTO[]>(
+    const list = await apiService.getList<EntrepotDTO>(
       ENTREPOT_ENDPOINT
     );
     return listToPage<EntrepotDTO>(list, page, size);
@@ -46,7 +46,7 @@ const stockService = {
   async getEntrepotsByCasa(
     _casaId: number
   ): Promise<EntrepotDTO[]> {
-    return apiService.get<EntrepotDTO[]>(
+    return apiService.getList<EntrepotDTO>(
       ENTREPOT_ENDPOINT
     );
   },
@@ -85,7 +85,7 @@ const stockService = {
   async getLocationsByEntrepot(
     entrepotId: number
   ): Promise<LocationStockDTO[]> {
-    return apiService.get<LocationStockDTO[]>(
+    return apiService.getList<LocationStockDTO>(
       `${ENTREPOT_ENDPOINT}/${entrepotId}/locations`
     );
   },
@@ -105,7 +105,7 @@ const stockService = {
   async getLocationsByEntrepotDirect(
     entrepotId: number
   ): Promise<LocationStockDTO[]> {
-    return apiService.get<LocationStockDTO[]>(
+    return apiService.getList<LocationStockDTO>(
       `${LOCATION_ENDPOINT}/entrepot/${entrepotId}`
     );
   },
@@ -145,7 +145,7 @@ const stockService = {
     page: number = 0,
     size: number = 20
   ): Promise<Page<StockDTO>> {
-    const list = await apiService.get<StockDTO[]>(
+    const list = await apiService.getList<StockDTO>(
       STOCK_ENDPOINT
     );
     return listToPage<StockDTO>(list, page, size);

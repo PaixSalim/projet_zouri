@@ -10,7 +10,7 @@ const ENDPOINT = '/devis';
 
 export const devisService = {
   async findAll(): Promise<DevisDTO[]> {
-    return apiService.get<DevisDTO[]>(ENDPOINT);
+    return apiService.getList<DevisDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<DevisDTO> {

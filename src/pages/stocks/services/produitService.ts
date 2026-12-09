@@ -1,7 +1,7 @@
 import apiService, { listToPage } from '../../../services/apiService';
 import { ProduitDTO, ProduitCreateRequest, ProduitUpdateRequest } from '../types/produit';
 
-  const PRODUIT_ENDPOINT = '/produit';
+  const PRODUIT_ENDPOINT = '/produits';
 
   export const produitService = {
     create: (request: ProduitCreateRequest): Promise<ProduitDTO> => {
@@ -18,7 +18,7 @@ import { ProduitDTO, ProduitCreateRequest, ProduitUpdateRequest } from '../types
 
     // Pas de route « /code/{code} » : filtrage local.
     findByCode: async (code: string): Promise<ProduitDTO> => {
-      const list = await apiService.get<ProduitDTO[]>(PRODUIT_ENDPOINT);
+      const list = await apiService.getList<ProduitDTO>(PRODUIT_ENDPOINT);
       const found = list.find((p) => p.codeProduit === code);
       if (!found) {
         throw new Error('Produit introuvable');
@@ -27,20 +27,20 @@ import { ProduitDTO, ProduitCreateRequest, ProduitUpdateRequest } from '../types
     },
 
     findAllProduits: (): Promise<ProduitDTO[]> => {
-      return apiService.get<ProduitDTO[]>(PRODUIT_ENDPOINT);
+      return apiService.getList<ProduitDTO>(PRODUIT_ENDPOINT);
     },
 
     // Le backend renvoie une liste : on enveloppe en pseudo-Page.
     findAll: async (page: number = 0, size: number = 20):
     Promise<{ content: ProduitDTO[], totalElements: number }> => {
-      const list = await apiService.get<ProduitDTO[]>(PRODUIT_ENDPOINT);
+      const list = await apiService.getList<ProduitDTO>(PRODUIT_ENDPOINT);
       return listToPage<ProduitDTO>(list, page, size);
     },
 
     // Pas de route « /search » : filtrage local.
     search: async (q?: string, categorieId?: number, _typeProduit?: string, page: number = 0,
     size: number = 20): Promise<{ content: ProduitDTO[], totalElements: number }> => {
-      const list = await apiService.get<ProduitDTO[]>(PRODUIT_ENDPOINT);
+      const list = await apiService.getList<ProduitDTO>(PRODUIT_ENDPOINT);
 
       let filtered = list;
       const query = q?.trim().toLowerCase();

@@ -6,11 +6,11 @@ import type {
   EtatCommandeType,
 } from '../types/achat';
 
-const ENDPOINT = '/cmd-fournisseur';
+const ENDPOINT = '/commandes-fournisseur';
 
 export const commandeFournisseurService = {
   async findAll(): Promise<CommandeFournisseurDTO[]> {
-    return apiService.get<CommandeFournisseurDTO[]>(ENDPOINT);
+    return apiService.getList<CommandeFournisseurDTO>(ENDPOINT);
   },
 
   async findById(id: number): Promise<CommandeFournisseurDTO> {
