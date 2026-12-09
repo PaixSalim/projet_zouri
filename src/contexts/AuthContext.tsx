@@ -267,6 +267,9 @@ export const AuthProvider: React.FC<
                 'refresh_token'
             );
 
+            localStorage.removeItem('casaId');
+            localStorage.removeItem('entrepriseActuelleId');
+
             clearTenantScope();
 
             setUser(null);

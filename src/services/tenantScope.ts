@@ -1,4 +1,22 @@
-let currentCasaId: number | null = null;
+function readSavedCasaId(): number | null {
+    try {
+        const saved = localStorage.getItem('casaId');
+
+        if (!saved) {
+            return null;
+        }
+
+        const value = Number(saved);
+
+        return Number.isFinite(value) && value > 0
+            ? value
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+let currentCasaId: number | null = readSavedCasaId();
 let currentSuperAdmin = false;
 
 export function setTenantScope(
