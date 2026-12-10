@@ -23,10 +23,21 @@ export const factureFournisseurService = {
     id: number,
     data: FactureFournisseurRequest
   ): Promise<FactureFournisseurDTO> {
-    return apiService.patch<FactureFournisseurDTO>(
+    return apiService.put<FactureFournisseurDTO>(
       `${ENDPOINT}/${id}`,
       data
     );
+  },
+
+  async approuver(id: number): Promise<FactureFournisseurDTO> {
+    return apiService.post<FactureFournisseurDTO>(`${ENDPOINT}/${id}/approuver`, {});
+  },
+
+  async payer(id: number, montant: number): Promise<FactureFournisseurDTO> {
+    return apiService.post<FactureFournisseurDTO>(`${ENDPOINT}/${id}/paiement`, {
+      montant,
+      datePaiement: new Date().toISOString().slice(0, 10),
+    });
   },
 
   async delete(id: number): Promise<void> {

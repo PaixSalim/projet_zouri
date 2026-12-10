@@ -1,20 +1,33 @@
+// Champs renvoyés par le backend (LigneInventaireDTO.java)
 export interface LigneInventaireDTO {
   id: number;
-  quantiteSysteme: number;
-  quantiteReelle: number;
-  ecart: number;
-  produit: { id: number; libelle?: string } | null;
+  produitId?: number;
+  produitLibelle?: string;
+  quantiteSysteme?: number;
+  quantiteReelle?: number | null;
+  ecart?: number | null;
 }
 
+export type StatutInventaireType = 'BROUILLON' | 'EN_COURS' | 'VALIDE' | 'ANNULE';
+
+// Champs renvoyés par le backend (InventaireDTO.java, champs à plat)
 export interface InventaireDTO {
   id: number;
-  dateInventaire: string;
-  lignes: LigneInventaireDTO[];
-  entrepotDTO: { id: number; nomEntrepot?: string; localisation?: string } | null;
+  reference?: string;
+  dateInventaire?: string;
+  statut?: StatutInventaireType;
+  statutLabel?: string;
+  observations?: string;
+  entrepotId?: number | null;
+  entrepotNom?: string | null;
+  lignes?: LigneInventaireDTO[];
+  nombreLignes?: number;
 }
 
+// Forme attendue par le backend (InventaireCreateRequest.java)
 export interface InventaireCreateRequest {
-  dateInventaire: string;
-  entrepotDTO: { id: number };
-  lignes: never[];
+  entrepotId: number;
+  locationId?: number;
+  observations?: string;
+  inclureStocksZero?: boolean;
 }

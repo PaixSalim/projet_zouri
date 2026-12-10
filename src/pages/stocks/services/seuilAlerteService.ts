@@ -21,7 +21,7 @@ export const seuilAlerteService = {
   },
 
   update(id: number, request: SeuilAlerteUpdateRequest): Promise<SeuilAlerteDTO> {
-    return apiService.patch<SeuilAlerteDTO>(`${SEUIL_ENDPOINT}/${id}`, request);
+    return apiService.put<SeuilAlerteDTO>(`${SEUIL_ENDPOINT}/${id}`, request);
   },
 
   delete(id: number): Promise<void> {

@@ -1,279 +1,207 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Send } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext.tsx';
 import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import avoirService from '../services/avoirService';
-import venteService from '../services/venteService';
-import type {
-  AvoirCreateRequest,
-  AvoirDTO,
-  VenteDTO,
+import factureService from '../services/factureService';
+import {
+  MOTIF_AVOIR_LABELS,
+  type AvoirCreateRequest,
+  type AvoirDTO,
+  type FactureDTO,
+  type MotifAvoirType,
 } from '../types/vente';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
+
 interface AvoirFormData {
   id?: number;
-  venteId: number;
-  dateAvoir: string;
-  numeroAvoir: string;
+  factureId: number;
+  motif: MotifAvoirType;
   montant: string;
+  motifDetail: string;
 }
 
-const usdCurrency = (value: unknown): string =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-  }).format(Number(value) || 0);
+const VIDE: AvoirFormData = { factureId: 0, motif: 'RETOUR_PRODUIT', montant: '', motifDetail: '' };
+
+const fcfa = (value: unknown): string =>
+  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' }).format(Number(value) || 0);
+
+// Le backend refuse un avoir sur une facture en brouillon ou annulée.
+const FACTURE_AVOIRABLE = ['EMISE', 'PARTIELLEMENT_PAYEE', 'PAYEE', 'EN_RETARD'];
+
+/** Un avoir se modifie, se supprime ou s'émet tant qu'il est en brouillon. */
+const brouillon = (a: AvoirDTO): boolean => (a.statut ?? 'BROUILLON') === 'BROUILLON';
 
 const Avoirs: React.FC = () => {
   const toast = useToast();
 
   const [avoirs, setAvoirs] = useState<AvoirDTO[]>([]);
-  const [ventes, setVentes] = useState<VenteDTO[]>([]);
+  const [factures, setFactures] = useState<FactureDTO[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadingVentes, setLoadingVentes] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<AvoirFormData | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirm, setConfirm] = useState<{
-    open: boolean;
-    item: AvoirDTO | null;
-  }>({ open: false, item: null });
+  const [confirm, setConfirm] = useState<{ open: boolean; item: AvoirDTO | null }>({
+    open: false,
+    item: null,
+  });
 
   const loadAvoirs = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const data = await avoirService.findAll();
-      setAvoirs(data || []);
+      setAvoirs((await avoirService.findAll()) || []);
     } catch (error) {
-      console.error('Erreur chargement avoirs:', error);
-      toast.error('Impossible de charger les avoirs');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les avoirs'));
       setAvoirs([]);
     } finally {
       setLoading(false);
     }
   }, [toast]);
 
-  const loadVentes = useCallback(async (): Promise<void> => {
-    setLoadingVentes(true);
-    try {
-      const data = await venteService.findAll();
-      setVentes(data || []);
-    } catch (error) {
-      console.error('Erreur chargement ventes:', error);
-      setVentes([]);
-    } finally {
-      setLoadingVentes(false);
-    }
-  }, []);
-
   useEffect(() => {
     loadAvoirs();
-    loadVentes();
-  }, [loadAvoirs, loadVentes]);
-
-  const avoirVenteIds = useMemo(
-    () =>
-      new Set(
-        (avoirs || [])
-          .map((a) => a.vente?.id)
-          .filter((id): id is number => typeof id === 'number')
-      ),
-    [avoirs]
-  );
-
-  const avoirsVentes = useMemo(
-    () =>
-      (ventes || []).filter(
-        (v) =>
-          v.id !== undefined &&
-          !avoirVenteIds.has(v.id) &&
-          v.statutVente !== 'ANNULEE'
-      ),
-    [avoirVenteIds, ventes]
-  );
-
-  const handleCreate = useCallback((): void => {
-    setEditing(null);
-    setShowForm(true);
-  }, []);
+    factureService
+      .findAll()
+      .then((d) => setFactures((d || []).filter((f) => FACTURE_AVOIRABLE.includes(f.etat ?? ''))))
+      .catch(() => setFactures([]));
+  }, [loadAvoirs]);
 
   const handleEdit = useCallback((avoir: AvoirDTO): void => {
     setEditing({
       id: avoir.id,
-      venteId: avoir.vente?.id ?? 0,
-      dateAvoir: avoir.dateAvoir ?? '',
-      numeroAvoir: avoir.numeroAvoir ?? '',
-      montant:
-        avoir.montant ?? avoir.montant === 0 ? '0' : '',
+      factureId: avoir.factureId ?? 0,
+      motif: avoir.motif ?? 'AUTRE',
+      montant: avoir.montant != null ? String(avoir.montant) : '',
+      motifDetail: avoir.motifDetail ?? '',
     });
     setShowForm(true);
   }, []);
 
-  const handleDelete = useCallback((avoir: AvoirDTO): void => {
-    setConfirm({ open: true, item: avoir });
-  }, []);
-
   const handleConfirmDelete = useCallback(async (): Promise<void> => {
-    if (!confirm.item?.id) {
-      return;
-    }
+    if (!confirm.item?.id) return;
     try {
       await avoirService.delete(confirm.item.id);
       toast.success('Avoir supprimé');
       await loadAvoirs();
     } catch (error) {
-      console.error('Erreur suppression avoir:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
   }, [confirm.item, loadAvoirs, toast]);
 
+  const handleEmettre = useCallback(
+    async (avoir: AvoirDTO): Promise<void> => {
+      try {
+        await avoirService.emettre(avoir.id);
+        toast.success('Avoir émis');
+        await loadAvoirs();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'Impossible d’émettre l’avoir'));
+      }
+    },
+    [loadAvoirs, toast]
+  );
+
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
+      const factureId = Number(data.factureId ?? editing?.factureId ?? 0);
       const montant = Number(data.montant ?? 0);
-      const dateAvoir =
-        typeof data.dateAvoir === 'string' && data.dateAvoir
-          ? `${data.dateAvoir}:00`
-          : new Date().toISOString().slice(0, 19);
-
+      if (!factureId) {
+        toast.error('Sélectionnez une facture');
+        return;
+      }
+      if (!(montant > 0)) {
+        toast.error('Le montant doit être supérieur à 0');
+        return;
+      }
+      const request: AvoirCreateRequest = {
+        factureId,
+        motif: (data.motif as MotifAvoirType) || 'AUTRE',
+        montant,
+        motifDetail: String(data.motifDetail ?? '').trim() || undefined,
+      };
       try {
         setSubmitting(true);
         if (editing?.id) {
-          await avoirService.update(editing.id, {
-            dateAvoir,
-            numeroAvoir:
-              typeof data.numeroAvoir === 'string'
-                ? data.numeroAvoir.trim()
-                : '',
-            montant,
-          });
+          await avoirService.update(editing.id, request);
           toast.success('Avoir mis à jour');
         } else {
-          const venteId = Number(data.venteId ?? 0);
-          if (!venteId) {
-            toast.error('Sélectionnez une vente');
-            return;
-          }
-          const request: AvoirCreateRequest = {
-            vente: { id: venteId },
-            dateAvoir,
-            montant,
-          };
           await avoirService.create(request);
-          toast.success('Avoir créé');
+          toast.success('Avoir créé (brouillon)');
         }
         setShowForm(false);
         setEditing(null);
         await loadAvoirs();
       } catch (error) {
-        console.error('Erreur enregistrement avoir:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [editing, loadAvoirs, toast]
+    [editing?.factureId, editing?.id, loadAvoirs, toast]
   );
-
-  const handleFormCancel = useCallback((): void => {
-    setShowForm(false);
-    setEditing(null);
-  }, []);
 
   const formFields: FormField[] = useMemo(
     () => [
       {
-        name: 'venteId',
-        label: 'Vente',
-        type: 'custom',
-        required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <select
-            value={typeof props.value === 'number' ? props.value : 0}
-            disabled={loadingVentes || !!editing?.id}
-            onChange={(e) =>
-              props.onChange(e.target.value ? Number(e.target.value) : 0)
-            }
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          >
-            <option value={0}>
-              {loadingVentes
-                ? 'Chargement...'
-                : avoirsVentes.length === 0
-                  ? 'Aucune vente disponible'
-                  : '-- Sélectionner une vente --'}
-            </option>
-            {avoirsVentes.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.codeVente} — {v.client?.nomClient ?? ''}
-              </option>
-            ))}
-          </select>
+        name: 'factureId',
+        label: 'Facture',
+        type: 'select',
+        required: true,
+        // La facture d'un avoir existant ne change pas.
+        disabled: !!editing?.id,
+        options: [
+          { value: 0, label: '-- Sélectionner une facture --' },
+          ...factures.map((f) => ({
+            value: f.id,
+            label: `${f.numFacture ?? `#${f.id}`} · ${fcfa(f.montantTTC)}`,
+          })),
+        ],
+      } as FormField,
+      {
+        name: 'motif',
+        label: 'Motif',
+        type: 'select',
+        required: true,
+        options: (Object.entries(MOTIF_AVOIR_LABELS) as [MotifAvoirType, string][]).map(
+          ([value, label]) => ({ value, label })
         ),
       },
+      { name: 'montant', label: 'Montant TTC', type: 'number', required: true, placeholder: 'Ex : 5000' },
       {
-        name: 'montant',
-        label: 'Montant',
-        type: 'number',
+        name: 'motifDetail',
+        label: 'Détail',
+        type: 'textarea',
         required: false,
-        placeholder: '0',
-      },
-      {
-        name: 'dateAvoir',
-        label: 'Date de l’avoir',
-        type: 'custom',
-        required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value.slice(0, 16) : ''}
-            onChange={(e) => props.onChange(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          />
-        ),
-      },
-      {
-        name: 'numeroAvoir',
-        label: 'N° Avoir',
-        type: 'text',
-        required: false,
-        placeholder: 'Laissé vide : généré automatiquement',
+        placeholder: 'Précisions sur le motif',
       },
     ],
-    [avoirsVentes, editing?.id, loadingVentes]
+    [editing?.id, factures]
   );
 
   const columns: Column<AvoirDTO>[] = useMemo(
     () => [
-      { key: 'id', title: 'ID', width: '60px' },
+      { key: 'numeroAvoir', title: 'N° Avoir', width: '150px', render: (v: unknown) => String(v ?? '-') },
+      { key: 'dateAvoir', title: 'Date', width: '150px', type: 'datetime' },
+      { key: 'numFacture', title: 'Facture', width: '150px', render: (v: unknown) => String(v ?? '-') },
+      { key: 'nomClient', title: 'Client', render: (v: unknown) => String(v ?? '-') },
       {
-        key: 'numeroAvoir',
-        title: 'N° Avoir',
-        width: '170px',
-        render: (value: unknown) => String(value ?? '-'),
-      },
-      {
-        key: 'dateAvoir',
-        title: 'Date',
+        key: 'motif',
+        title: 'Motif',
         width: '160px',
-        type: 'datetime',
+        render: (_: unknown, a: AvoirDTO) => a.motifLabel ?? (a.motif ? MOTIF_AVOIR_LABELS[a.motif] : '-'),
       },
+      { key: 'montant', title: 'Montant', width: '130px', render: (v: unknown) => fcfa(v) },
       {
-        key: 'vente',
-        title: 'Vente',
-        width: '190px',
-        render: (_: unknown, item: AvoirDTO) =>
-          item.vente?.codeVente ?? '-',
-      },
-      {
-        key: 'montant',
-        title: 'Montant',
-        width: '140px',
-        render: (value: unknown) => usdCurrency(value),
+        key: 'statut',
+        title: 'Statut',
+        width: '110px',
+        render: (_: unknown, a: AvoirDTO) => a.statutLabel ?? a.statut ?? '-',
       },
     ],
     []
@@ -286,7 +214,10 @@ const Avoirs: React.FC = () => {
           <h2 className="text-lg font-medium truncate mr-5">Avoirs</h2>
           <button
             type="button"
-            onClick={handleCreate}
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
             className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
@@ -298,14 +229,15 @@ const Avoirs: React.FC = () => {
       {showForm && (
         <div className="col-span-12">
           <Form
-            title={editing ? 'Modifier l’avoir' : 'Créer un avoir'}
+            title={editing ? 'Modifier l’avoir' : 'Ajouter un avoir'}
             fields={formFields}
-            initialData={
-              (editing || { venteId: 0, montant: '', dateAvoir: '', numeroAvoir: '' }) as Record<string, unknown>
-            }
+            initialData={(editing || VIDE) as unknown as Record<string, unknown>}
             onSubmit={handleFormSubmit}
-            onCancel={handleFormCancel}
-            submitText={editing ? 'Mettre à jour' : 'Créer'}
+            onCancel={() => {
+              setShowForm(false);
+              setEditing(null);
+            }}
+            submitText={editing ? 'Mettre à jour' : 'Ajouter'}
             loading={submitting}
           />
         </div>
@@ -314,7 +246,7 @@ const Avoirs: React.FC = () => {
       <ConfirmDialog
         isOpen={confirm.open}
         title="Supprimer l’avoir"
-        message={`Êtes-vous sûr de vouloir supprimer l’avoir "${confirm.item?.numeroAvoir}" ? Cette action est irréversible.`}
+        message={`Supprimer l’avoir « ${confirm.item?.numeroAvoir ?? ''} » ?`}
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirm({ open: false, item: null })}
       />
@@ -326,7 +258,21 @@ const Avoirs: React.FC = () => {
           loading={loading}
           title="Liste des avoirs"
           onEdit={handleEdit}
-          onDelete={handleDelete}
+          canEdit={brouillon}
+          onDelete={(item) => setConfirm({ open: true, item })}
+          canDelete={brouillon}
+          customActions={(item) =>
+            brouillon(item) ? (
+              <button
+                type="button"
+                onClick={() => handleEmettre(item)}
+                className="inline-flex items-center gap-1 text-xs text-green-700 hover:text-green-600 ml-2"
+                title="Émettre l’avoir"
+              >
+                <Send className="w-4 h-4" /> Émettre
+              </button>
+            ) : null
+          }
           searchable={true}
           searchPlaceholder="Rechercher un avoir..."
           emptyMessage="Aucun avoir trouvé"

@@ -5,19 +5,22 @@ import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import departementService from '../services/departementService';
-import type { DepartementDTO, DepartementRequest } from '../types/rh';
+import employeService from '../services/employeService';
+import type { DepartementDTO, DepartementRequest, EmployeDTO } from '../types/rh';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface DepartementFormData {
   id?: number;
   nomDepartement: string;
-  responsable: string;
+  responsableId: number;
 }
 
 const Departements: React.FC = () => {
   const toast = useToast();
 
   const [departements, setDepartements] = useState<DepartementDTO[]>([]);
+  const [employes, setEmployes] = useState<EmployeDTO[]>([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<DepartementFormData | null>(null);
@@ -34,7 +37,7 @@ const Departements: React.FC = () => {
       setDepartements(data || []);
     } catch (error) {
       console.error('Erreur chargement départements:', error);
-      toast.error('Impossible de charger les départements');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les départements'));
       setDepartements([]);
     } finally {
       setLoading(false);
@@ -43,6 +46,10 @@ const Departements: React.FC = () => {
 
   useEffect(() => {
     loadDepartements();
+    employeService
+      .findAll()
+      .then((data) => setEmployes(data || []))
+      .catch(() => setEmployes([]));
   }, [loadDepartements]);
 
   const handleCreate = useCallback((): void => {
@@ -54,7 +61,7 @@ const Departements: React.FC = () => {
     setEditing({
       id: departement.id,
       nomDepartement: departement.nomDepartement ?? '',
-      responsable: departement.responsable ?? '',
+      responsableId: departement.responsableId ?? 0,
     });
     setShowForm(true);
   }, []);
@@ -73,9 +80,7 @@ const Departements: React.FC = () => {
       await loadDepartements();
     } catch (error) {
       console.error('Erreur suppression département:', error);
-      toast.error(
-        'Suppression impossible : le département contient peut-être des employés, ou une erreur est survenue'
-      );
+      toast.error(getApiErrorMessage(error, 'Suppression impossible : le département contient peut-être des employés, ou une erreur est survenue'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -94,10 +99,7 @@ const Departements: React.FC = () => {
 
       const request: DepartementRequest = {
         nomDepartement,
-        responsable:
-          typeof data.responsable === 'string'
-            ? data.responsable.trim() || undefined
-            : undefined,
+        responsableId: Number(data.responsableId ?? 0) || undefined,
       };
 
       try {
@@ -114,7 +116,7 @@ const Departements: React.FC = () => {
         await loadDepartements();
       } catch (error) {
         console.error('Erreur enregistrement département:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
@@ -137,14 +139,32 @@ const Departements: React.FC = () => {
         placeholder: 'Ex : Commercial',
       },
       {
-        name: 'responsable',
+        name: 'responsableId',
         label: 'Responsable',
-        type: 'text',
+        type: 'custom',
         required: false,
-        placeholder: 'Nom du responsable',
+        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
+          <select
+            value={typeof props.value === 'number' ? props.value : 0}
+            onChange={(e) => props.onChange(Number(e.target.value))}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-theme-1"
+          >
+            <option value={0}>
+              {employes.length === 0
+                ? 'Aucun employé (créez-en un d’abord)'
+                : '-- Aucun responsable --'}
+            </option>
+            {employes.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.matricule ? `${e.matricule} — ` : ''}
+                {e.nom} {e.prenom ?? ''}
+              </option>
+            ))}
+          </select>
+        ),
       },
     ],
-    []
+    [employes]
   );
 
   const columns: Column<DepartementDTO>[] = useMemo(
@@ -157,17 +177,18 @@ const Departements: React.FC = () => {
         render: (value: unknown) => String(value ?? '-'),
       },
       {
-        key: 'responsable',
+        key: 'nomCompletResponsable',
         title: 'Responsable',
         width: '250px',
-        render: (value: unknown) => String(value ?? '-'),
+        render: (_: unknown, item: DepartementDTO) =>
+          item.nomCompletResponsable ?? item.responsable ?? '-',
       },
       {
         key: 'employeDTOS',
         title: 'Employés',
         width: '120px',
         render: (_: unknown, item: DepartementDTO) =>
-          item.employeDTOS?.length ?? 0,
+          item.nombreEmployes ?? item.employeDTOS?.length ?? 0,
       },
     ],
     []
@@ -197,7 +218,7 @@ const Departements: React.FC = () => {
             }
             fields={formFields}
             initialData={
-              (editing || { nomDepartement: '', responsable: '' }) as Record<string, unknown>
+              (editing || { nomDepartement: '', responsableId: 0 }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}

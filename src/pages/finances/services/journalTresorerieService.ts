@@ -23,7 +23,7 @@ export const journalTresorerieService = {
     id: number,
     data: JournalTresorerieRequest
   ): Promise<JournalTresorerieDTO> {
-    return apiService.patch<JournalTresorerieDTO>(`${ENDPOINT}/${id}`, data);
+    return apiService.put<JournalTresorerieDTO>(`${ENDPOINT}/${id}`, data);
   },
 
   async delete(id: number): Promise<void> {

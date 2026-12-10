@@ -27,7 +27,7 @@ export const commandeFournisseurService = {
     id: number,
     data: CommandeFournisseurUpdateRequest
   ): Promise<CommandeFournisseurDTO> {
-    return apiService.patch<CommandeFournisseurDTO>(
+    return apiService.put<CommandeFournisseurDTO>(
       `${ENDPOINT}/${id}`,
       data
     );
@@ -37,10 +37,14 @@ export const commandeFournisseurService = {
     id: number,
     newEtat: EtatCommandeType
   ): Promise<CommandeFournisseurDTO> {
-    return apiService.patch<CommandeFournisseurDTO>(
-      `${ENDPOINT}/${id}/etat?newEtat=${encodeURIComponent(newEtat)}`,
-      {}
-    );
+    // Le backend expose des actions, pas un changement d'état libre.
+    if (newEtat === 'CONFIRME') {
+      return apiService.post<CommandeFournisseurDTO>(`${ENDPOINT}/${id}/confirmer`, {});
+    }
+    if (newEtat === 'ANNULE') {
+      return apiService.post<CommandeFournisseurDTO>(`${ENDPOINT}/${id}/annuler`, {});
+    }
+    throw new Error('Cet état est mis à jour automatiquement (réception, facture).');
   },
 
   async delete(id: number): Promise<void> {

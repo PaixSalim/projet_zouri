@@ -17,7 +17,8 @@ export const departementService = {
   },
 
   async update(id: number, data: DepartementRequest): Promise<DepartementDTO> {
-    return apiService.patch<DepartementDTO>(`${ENDPOINT}/${id}`, data);
+    // Le backend expose PUT /rh/departements/{id} (pas de PATCH).
+    return apiService.put<DepartementDTO>(`${ENDPOINT}/${id}`, data);
   },
 
   async delete(id: number): Promise<void> {

@@ -1,5 +1,3 @@
-import type { ProduitDTO } from './produit';
-
 export type TypeMvstock =
   | 'RECEPTION'
   | 'VENTE'
@@ -42,9 +40,29 @@ export const TYPE_MVSTOCK_SORTIE: TypeMvstock[] = [
 
 export interface StockDTO {
   id: number;
+  produitId: number;
+  produitCode: string | null;
+  produitLibelle: string | null;
+  produitUniteMesure: string | null;
+  locationId: number | null;
+  locationNom: string | null;
+  locationCode: string | null;
+  locationTypeLocation: string | null;
+  entrepotId: number | null;
+  entrepotNom: string | null;
+  entrepotCode: string | null;
+  lotId: number | null;
+  lotNumero: string | null;
+  lotDateExpiration: string | null;
+  lotExpire: boolean;
   quantite: number;
-  produit: ProduitDTO | null;
-  locationStock: { id: number; nom: string } | null;
+  quantiteReservee: number;
+  quantiteDisponible: number;
+  valeurUnitaire: number | null;
+  valeurTotale: number | null;
+  devise: string | null;
+  lastModifiedBy?: string | null;
+  lastModifiedDate?: string | null;
 }
 
 export interface StockOperationRequest {

@@ -5,7 +5,7 @@ import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import paiementService from '../services/paiementService';
-import venteService from '../../ventes/services/venteService';
+import factureService from '../../ventes/services/factureService';
 import {
   MODE_PAIEMENT_LABELS,
   MODE_PAIEMENT_OPTIONS,
@@ -13,12 +13,16 @@ import {
   type PaiementCreateRequest,
   type PaiementDTO,
 } from '../types/finance';
-import type { VenteDTO } from '../../ventes/types/vente';
+import type { FactureDTO } from '../../ventes/types/vente';
+
+// États dans lesquels une facture peut encore recevoir un paiement.
+const ETATS_PAYABLES = ['EMISE', 'PARTIELLEMENT_PAYEE', 'EN_RETARD'];
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface PaiementFormData {
   id?: number;
-  venteId: number;
+  factureId: number;
   montant: string;
   datePaiement: string;
   modePaiement: ModePaiementType;
@@ -34,9 +38,9 @@ const Paiements: React.FC = () => {
   const toast = useToast();
 
   const [paiements, setPaiements] = useState<PaiementDTO[]>([]);
-  const [ventes, setVentes] = useState<VenteDTO[]>([]);
+  const [factures, setFactures] = useState<FactureDTO[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadingVentes, setLoadingVentes] = useState(false);
+  const [loadingFactures, setLoadingFactures] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<PaiementFormData | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -56,30 +60,30 @@ const Paiements: React.FC = () => {
       setPaiements(data || []);
     } catch (error) {
       console.error('Erreur chargement paiements:', error);
-      toast.error('Impossible de charger les paiements');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les paiements'));
       setPaiements([]);
     } finally {
       setLoading(false);
     }
   }, [toast]);
 
-  const loadVentes = useCallback(async (): Promise<void> => {
-    setLoadingVentes(true);
+  const loadFactures = useCallback(async (): Promise<void> => {
+    setLoadingFactures(true);
     try {
-      const data = await venteService.findAll();
-      setVentes(data || []);
+      const data = await factureService.findAll();
+      setFactures((data || []).filter((f) => ETATS_PAYABLES.includes(f.etat ?? '')));
     } catch (error) {
-      console.error('Erreur chargement ventes:', error);
-      setVentes([]);
+      console.error('Erreur chargement factures:', error);
+      setFactures([]);
     } finally {
-      setLoadingVentes(false);
+      setLoadingFactures(false);
     }
   }, []);
 
   useEffect(() => {
     loadPaiements();
-    loadVentes();
-  }, [loadPaiements, loadVentes]);
+    loadFactures();
+  }, [loadPaiements, loadFactures]);
 
   const handleCreate = useCallback((): void => {
     setEditing(null);
@@ -89,7 +93,7 @@ const Paiements: React.FC = () => {
   const handleEdit = useCallback((paiement: PaiementDTO): void => {
     setEditing({
       id: paiement.id,
-      venteId: paiement.vente?.id ?? 0,
+      factureId: paiement.factureId ?? 0,
       montant:
         paiement.montant !== undefined && paiement.montant !== null
           ? String(paiement.montant)
@@ -114,7 +118,7 @@ const Paiements: React.FC = () => {
       await loadPaiements();
     } catch (error) {
       console.error('Erreur suppression paiement:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -134,7 +138,7 @@ const Paiements: React.FC = () => {
       await loadPaiements();
     } catch (error) {
       console.error('Erreur annulation paiement:', error);
-      toast.error('Erreur lors de l’annulation');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de l’annulation'));
     } finally {
       setAnnulerConfirm({ open: false, item: null });
     }
@@ -154,24 +158,27 @@ const Paiements: React.FC = () => {
         setSubmitting(true);
         if (editing?.id) {
           await paiementService.update(editing.id, {
-            datePaiement,
+            factureId: editing.factureId,
             montant,
             modePaiement,
           });
           toast.success('Paiement mis à jour');
         } else {
-          const venteId = Number(data.venteId ?? 0);
-          if (!venteId) {
-            toast.error('Sélectionnez une vente');
+          const factureId = Number(data.factureId ?? 0);
+          if (!factureId) {
+            toast.error('Sélectionnez une facture');
             return;
           }
+          const facture = factures.find((f) => f.id === factureId);
+          // Montant vide : on règle le total de la facture.
+          const aPayer = montant > 0 ? montant : Number(facture?.montantTTC ?? 0);
           const request: PaiementCreateRequest = {
-            vente: { id: venteId },
-            datePaiement,
-            montant,
+            factureId,
+            montant: aPayer,
             modePaiement,
           };
           await paiementService.create(request);
+          await loadFactures();
           toast.success('Paiement enregistré (trésorerie mise à jour)');
         }
         setShowForm(false);
@@ -179,12 +186,12 @@ const Paiements: React.FC = () => {
         await loadPaiements();
       } catch (error) {
         console.error('Erreur enregistrement paiement:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [editing, loadPaiements, toast]
+    [editing, factures, loadFactures, loadPaiements, toast]
   );
 
   const handleFormCancel = useCallback((): void => {
@@ -195,29 +202,29 @@ const Paiements: React.FC = () => {
   const formFields: FormField[] = useMemo(
     () => [
       {
-        name: 'venteId',
-        label: 'Vente',
+        name: 'factureId',
+        label: 'Facture à régler',
         type: 'custom',
         required: true,
         render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
           <select
             value={typeof props.value === 'number' ? props.value : 0}
-            disabled={loadingVentes || !!editing?.id}
+            disabled={loadingFactures || !!editing?.id}
             onChange={(e) =>
               props.onChange(e.target.value ? Number(e.target.value) : 0)
             }
             className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
           >
             <option value={0}>
-              {loadingVentes
+              {loadingFactures
                 ? 'Chargement...'
-                : ventes.length === 0
-                  ? 'Aucune vente disponible'
-                  : '-- Sélectionner une vente --'}
+                : factures.length === 0
+                  ? 'Aucune facture émise à régler'
+                  : '-- Sélectionner une facture --'}
             </option>
-            {ventes.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.codeVente} — {v.client?.nomClient ?? ''}
+            {factures.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.numFacture} — {usdCurrency(f.montantTTC)}
               </option>
             ))}
           </select>
@@ -255,7 +262,7 @@ const Paiements: React.FC = () => {
         ),
       },
     ],
-    [editing?.id, loadingVentes, ventes]
+    [editing?.id, loadingFactures, factures]
   );
 
   const columns: Column<PaiementDTO>[] = useMemo(
@@ -268,11 +275,11 @@ const Paiements: React.FC = () => {
         type: 'datetime',
       },
       {
-        key: 'vente',
-        title: 'Vente',
+        key: 'numFacture',
+        title: 'Facture',
         width: '190px',
         render: (_: unknown, item: PaiementDTO) =>
-          item.vente?.codeVente ?? '-',
+          item.numFacture ?? item.vente?.codeVente ?? '-',
       },
       {
         key: 'modePaiement',
@@ -315,7 +322,7 @@ const Paiements: React.FC = () => {
             title={editing ? 'Modifier le paiement' : 'Enregistrer un paiement'}
             fields={formFields}
             initialData={
-              (editing || { venteId: 0, montant: '', modePaiement: 'ESPECES', datePaiement: '' }) as Record<string, unknown>
+              (editing || { factureId: 0, montant: '', modePaiement: 'ESPECES', datePaiement: '' }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}
@@ -347,9 +354,13 @@ const Paiements: React.FC = () => {
           columns={columns}
           loading={loading}
           title="Liste des paiements"
+          // Un paiement validé a déjà réglé la facture : seul un paiement
+          // en attente se modifie, se supprime ou s'annule.
           onEdit={handleEdit}
+          canEdit={(p) => p.statut === 'EN_ATTENTE'}
           onDelete={handleDelete}
-          customActions={(item) => (
+          canDelete={(p) => p.statut === 'EN_ATTENTE'}
+          customActions={(item) => item.statut !== 'EN_ATTENTE' ? null : (
             <button
               type="button"
               onClick={() => handleAnnuler(item)}

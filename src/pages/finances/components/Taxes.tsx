@@ -8,6 +8,7 @@ import taxeService from '../services/taxeService';
 import type { TaxeDTO, TaxeRequest } from '../types/finance';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface TaxeFormData {
   id?: number;
   nomTaxe: string;
@@ -34,7 +35,7 @@ const Taxes: React.FC = () => {
       setTaxes(data || []);
     } catch (error) {
       console.error('Erreur chargement taxes:', error);
-      toast.error('Impossible de charger les taxes');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les taxes'));
       setTaxes([]);
     } finally {
       setLoading(false);
@@ -73,7 +74,7 @@ const Taxes: React.FC = () => {
       await loadTaxes();
     } catch (error) {
       console.error('Erreur suppression taxe:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -105,7 +106,7 @@ const Taxes: React.FC = () => {
         await loadTaxes();
       } catch (error) {
         console.error('Erreur enregistrement taxe:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }

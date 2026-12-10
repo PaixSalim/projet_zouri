@@ -18,6 +18,7 @@ import {
 } from '../types/rh';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface EmployeFormData {
   id?: number;
   nom: string;
@@ -70,7 +71,7 @@ const Employes: React.FC = () => {
       setEmployes(data || []);
     } catch (error) {
       console.error('Erreur chargement employés:', error);
-      toast.error('Impossible de charger les employés');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les employés'));
       setEmployes([]);
     } finally {
       setLoading(false);
@@ -115,8 +116,8 @@ const Employes: React.FC = () => {
         employe.salaireBase !== undefined && employe.salaireBase !== null
           ? String(employe.salaireBase)
           : '',
-      departementId: employe.departement?.id ?? 0,
-      posteId: employe.poste?.id ?? 0,
+      departementId: employe.departementId ?? employe.departement?.id ?? 0,
+      posteId: employe.posteId ?? employe.poste?.id ?? 0,
       statut: employe.statut ?? 'ACTIF',
     });
     setShowForm(true);
@@ -136,7 +137,7 @@ const Employes: React.FC = () => {
       await loadEmployes();
     } catch (error) {
       console.error('Erreur suppression employé:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -172,8 +173,8 @@ const Employes: React.FC = () => {
             ? data.dateEmbauche
             : undefined,
         salaireBase: salaireBase > 0 ? salaireBase : undefined,
-        departement: departementId ? { id: departementId } : undefined,
-        poste: posteId ? { id: posteId } : undefined,
+        departementId: departementId || undefined,
+        posteId: posteId || undefined,
       };
 
       try {
@@ -193,9 +194,7 @@ const Employes: React.FC = () => {
         await loadEmployes();
       } catch (error) {
         console.error('Erreur enregistrement employé:', error);
-        toast.error(
-          'Erreur lors de l’enregistrement : le salaire doit être dans la fourchette du poste'
-        );
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement de l’employé'));
       } finally {
         setSubmitting(false);
       }
@@ -343,14 +342,14 @@ const Employes: React.FC = () => {
         title: 'Département',
         width: '170px',
         render: (_: unknown, item: EmployeDTO) =>
-          item.departement?.nomDepartement ?? '-',
+          item.nomDepartement ?? item.departement?.nomDepartement ?? '-',
       },
       {
         key: 'poste',
         title: 'Poste',
         width: '170px',
         render: (_: unknown, item: EmployeDTO) =>
-          item.poste?.designationPoste ?? '-',
+          item.designationPoste ?? item.poste?.designationPoste ?? '-',
       },
       {
         key: 'salaireBase',

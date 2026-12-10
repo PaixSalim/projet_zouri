@@ -1,7 +1,7 @@
 import apiService from '../../../services/apiService';
 import type { MouvementStockDTO } from '../types/mouvement';
 
-const MVT_ENDPOINT = '/stock/mouvements';
+const MVT_ENDPOINT = '/stocks/mouvements';
 
 export const mouvementStockService = {
   findAll(): Promise<MouvementStockDTO[]> {
@@ -10,7 +10,7 @@ export const mouvementStockService = {
 
   getMouvementsProduit(produitId: number): Promise<MouvementStockDTO[]> {
     return apiService.getList<MouvementStockDTO>(
-      `${MVT_ENDPOINT}/mouvements/${produitId}`
+      `/stocks/produit/${produitId}/mouvements`
     );
   },
 };

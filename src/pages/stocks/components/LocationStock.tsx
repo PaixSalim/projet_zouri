@@ -34,6 +34,7 @@ import { TYPE_LOCATION_LABELS } from '../types/entrepot';
 
 import type { FormField } from '../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 const LocationStock: React.FC = () => {
   const { casaId } = useCasa();
   const toast = useToast();
@@ -102,9 +103,7 @@ const LocationStock: React.FC = () => {
           error
         );
 
-        toast.error(
-          'Impossible de charger les entrepôts'
-        );
+        toast.error(getApiErrorMessage(error, 'Impossible de charger les entrepôts'));
 
         setEntrepots([]);
       } finally {
@@ -146,9 +145,7 @@ const LocationStock: React.FC = () => {
           error
         );
 
-        toast.error(
-          'Impossible de charger les emplacements'
-        );
+        toast.error(getApiErrorMessage(error, 'Impossible de charger les emplacements'));
 
         setLocations([]);
       } finally {
@@ -288,9 +285,7 @@ const LocationStock: React.FC = () => {
           error
         );
 
-        toast.error(
-          "Erreur lors de la suppression de l'emplacement"
-        );
+        toast.error(getApiErrorMessage(error, "Erreur lors de la suppression de l'emplacement"));
       } finally {
         setConfirm({
           open: false,
@@ -417,9 +412,7 @@ const LocationStock: React.FC = () => {
           error
         );
 
-        toast.error(
-          "Erreur lors de l'enregistrement de l'emplacement"
-        );
+        toast.error(getApiErrorMessage(error, "Erreur lors de l'enregistrement de l'emplacement"));
       }
     },
     [

@@ -26,6 +26,7 @@ import type {
 
 import type { FormField } from '../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 const Entrepots: React.FC = () => {
   const { casaId } = useCasa();
   const toast = useToast();
@@ -69,9 +70,7 @@ const Entrepots: React.FC = () => {
         error
       );
 
-      toast.error(
-        'Impossible de charger les entrepôts'
-      );
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les entrepôts'));
 
       setEntrepots([]);
     } finally {
@@ -202,9 +201,7 @@ const Entrepots: React.FC = () => {
           error
         );
 
-        toast.error(
-          "Erreur lors de la suppression de l'entrepôt"
-        );
+        toast.error(getApiErrorMessage(error, "Erreur lors de la suppression de l'entrepôt"));
       } finally {
         setConfirm({
           open: false,
@@ -317,9 +314,7 @@ const Entrepots: React.FC = () => {
           error
         );
 
-        toast.error(
-          "Erreur lors de l'enregistrement de l'entrepôt"
-        );
+        toast.error(getApiErrorMessage(error, "Erreur lors de l'enregistrement de l'entrepôt"));
       }
     },
     [

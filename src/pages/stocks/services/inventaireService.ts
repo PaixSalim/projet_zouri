@@ -21,7 +21,7 @@ export const inventaireService = {
 
   getInventairesEntrepot(entrepotId: number): Promise<InventaireDTO[]> {
     return apiService.getList<InventaireDTO>(
-      `${INVENTAIRE_ENDPOINT}/inventaires/${entrepotId}`
+      `${INVENTAIRE_ENDPOINT}/entrepot/${entrepotId}`
     );
   },
 

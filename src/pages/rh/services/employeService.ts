@@ -16,8 +16,18 @@ export const employeService = {
     return apiService.post<EmployeDTO>(ENDPOINT, data);
   },
 
+  // Backend : PUT /rh/employes/{id} pour les informations, et
+  // PATCH /rh/employes/{id}/statut?statut=… pour le statut (règles métier).
   async update(id: number, data: EmployeUpdateRequest): Promise<EmployeDTO> {
-    return apiService.patch<EmployeDTO>(`${ENDPOINT}/${id}`, data);
+    const { statut, ...infos } = data as EmployeUpdateRequest & { statut?: string };
+    let result = await apiService.put<EmployeDTO>(`${ENDPOINT}/${id}`, infos);
+    if (statut && statut !== result.statut) {
+      result = await apiService.patch<EmployeDTO>(
+        `${ENDPOINT}/${id}/statut?statut=${encodeURIComponent(statut)}`,
+        {}
+      );
+    }
+    return result;
   },
 
   async delete(id: number): Promise<void> {

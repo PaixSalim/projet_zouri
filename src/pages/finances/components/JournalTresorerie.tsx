@@ -6,27 +6,44 @@ import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import journalTresorerieService from '../services/journalTresorerieService';
 import {
+  MODE_PAIEMENT_OPTIONS,
   TYPE_OPERATION_LABELS,
-  TYPE_OPERATION_OPTIONS,
   type JournalTresorerieDTO,
   type JournalTresorerieRequest,
+  type ModePaiementType,
   type TypeOperationType,
 } from '../types/finance';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
+
 interface JournalFormData {
   id?: number;
-  dateOperation: string;
+  typeOperation: TypeOperationType;
   montant: string;
-  type: TypeOperationType;
-  reference: string;
+  modePaiement: ModePaiementType;
+  libelle: string;
+  dateOperation: string;
+  notes: string;
 }
 
-const usdCurrency = (value: unknown): string =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-  }).format(Number(value) || 0);
+const VIDE: JournalFormData = {
+  typeOperation: 'ENCAISSEMENT',
+  montant: '',
+  modePaiement: 'ESPECES',
+  libelle: '',
+  dateOperation: '',
+  notes: '',
+};
+
+const fcfa = (v: unknown): string =>
+  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' }).format(Number(v) || 0);
+
+/**
+ * Seules les écritures saisies à la main se modifient ou se suppriment ;
+ * celles générées par les paiements suivent leur paiement d'origine.
+ */
+const manuelle = (j: JournalTresorerieDTO): boolean => j.typeDocument === 'MANUEL';
 
 const JournalTresorerie: React.FC = () => {
   const toast = useToast();
@@ -36,19 +53,17 @@ const JournalTresorerie: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<JournalFormData | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirm, setConfirm] = useState<{
-    open: boolean;
-    item: JournalTresorerieDTO | null;
-  }>({ open: false, item: null });
+  const [confirm, setConfirm] = useState<{ open: boolean; item: JournalTresorerieDTO | null }>({
+    open: false,
+    item: null,
+  });
 
   const loadJournal = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const data = await journalTresorerieService.findAll();
-      setJournal(data || []);
+      setJournal((await journalTresorerieService.findAll()) || []);
     } catch (error) {
-      console.error('Erreur chargement journal:', error);
-      toast.error('Impossible de charger le journal');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger le journal'));
       setJournal([]);
     } finally {
       setLoading(false);
@@ -59,62 +74,42 @@ const JournalTresorerie: React.FC = () => {
     loadJournal();
   }, [loadJournal]);
 
-  const entrees = useMemo(
+  // Même règle que le backend (JournalTresorerieServiceImpl.getSoldePeriode)
+  const { entrees, sorties } = useMemo(
     () =>
-      (journal || []).reduce(
-        (acc, j) =>
-          j.type === 'ENTREE' ? acc + (Number(j.montant) || 0) : acc,
-        0
+      journal.reduce(
+        (acc, j) => {
+          if (j.typeOperation === 'ENCAISSEMENT') acc.entrees += Number(j.montant) || 0;
+          if (j.typeOperation === 'DECAISSEMENT') acc.sorties += Number(j.montant) || 0;
+          return acc;
+        },
+        { entrees: 0, sorties: 0 }
       ),
     [journal]
   );
-
-  const sorties = useMemo(
-    () =>
-      (journal || []).reduce(
-        (acc, j) =>
-          j.type === 'SORTIE' ? acc + (Number(j.montant) || 0) : acc,
-        0
-      ),
-    [journal]
-  );
-
   const solde = entrees - sorties;
 
-  const handleCreate = useCallback((): void => {
-    setEditing(null);
-    setShowForm(true);
-  }, []);
-
-  const handleEdit = useCallback((jt: JournalTresorerieDTO): void => {
+  const handleEdit = useCallback((j: JournalTresorerieDTO): void => {
     setEditing({
-      id: jt.id,
-      dateOperation: jt.dateOperation ?? '',
-      montant:
-        jt.montant !== undefined && jt.montant !== null
-          ? String(jt.montant)
-          : '',
-      type: jt.type ?? 'ENTREE',
-      reference: jt.reference ?? '',
+      id: j.id,
+      typeOperation: j.typeOperation ?? 'ENCAISSEMENT',
+      montant: j.montant != null ? String(j.montant) : '',
+      modePaiement: j.modePaiement ?? 'ESPECES',
+      libelle: j.libelle ?? '',
+      dateOperation: (j.dateOperation ?? '').slice(0, 16),
+      notes: j.notes ?? '',
     });
     setShowForm(true);
   }, []);
 
-  const handleDelete = useCallback((jt: JournalTresorerieDTO): void => {
-    setConfirm({ open: true, item: jt });
-  }, []);
-
   const handleConfirmDelete = useCallback(async (): Promise<void> => {
-    if (!confirm.item?.id) {
-      return;
-    }
+    if (!confirm.item?.id) return;
     try {
       await journalTresorerieService.delete(confirm.item.id);
       toast.success('Écriture supprimée');
       await loadJournal();
     } catch (error) {
-      console.error('Erreur suppression écriture:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -122,19 +117,20 @@ const JournalTresorerie: React.FC = () => {
 
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
+      const montant = Number(data.montant ?? 0);
+      if (!(montant > 0)) {
+        toast.error('Le montant doit être supérieur à 0');
+        return;
+      }
+      const date = String(data.dateOperation ?? '');
       const request: JournalTresorerieRequest = {
-        montant: Number(data.montant ?? 0),
-        type: (data.type as TypeOperationType) || editing?.type || 'ENTREE',
-        reference:
-          typeof data.reference === 'string'
-            ? data.reference.trim() || undefined
-            : undefined,
-        dateOperation:
-          typeof data.dateOperation === 'string' && data.dateOperation
-            ? `${data.dateOperation}:00`
-            : new Date().toISOString().slice(0, 19),
+        montant,
+        typeOperation: (data.typeOperation as TypeOperationType) || 'ENCAISSEMENT',
+        modePaiement: (data.modePaiement as ModePaiementType) || undefined,
+        dateOperation: date ? (date.length === 16 ? `${date}:00` : date) : undefined,
+        libelle: String(data.libelle ?? '').trim() || undefined,
+        notes: String(data.notes ?? '').trim() || undefined,
       };
-
       try {
         setSubmitting(true);
         if (editing?.id) {
@@ -148,102 +144,80 @@ const JournalTresorerie: React.FC = () => {
         setEditing(null);
         await loadJournal();
       } catch (error) {
-        console.error('Erreur enregistrement écriture:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [editing, loadJournal, toast]
+    [editing?.id, loadJournal, toast]
   );
-
-  const handleFormCancel = useCallback((): void => {
-    setShowForm(false);
-    setEditing(null);
-  }, []);
 
   const formFields: FormField[] = useMemo(
     () => [
       {
-        name: 'type',
-        label: 'Type d’opération',
+        name: 'typeOperation',
+        label: 'Type',
+        type: 'select',
+        required: true,
+        options: (Object.entries(TYPE_OPERATION_LABELS) as [TypeOperationType, string][]).map(
+          ([value, label]) => ({ value, label })
+        ),
+      },
+      { name: 'montant', label: 'Montant', type: 'number', required: true, placeholder: 'Ex : 25000' },
+      {
+        name: 'modePaiement',
+        label: 'Mode',
         type: 'select',
         required: false,
-        options: TYPE_OPERATION_OPTIONS.map((opt) => ({
-          value: opt.value,
-          label: opt.label,
-        })),
-      },
-      {
-        name: 'montant',
-        label: 'Montant',
-        type: 'number',
-        required: false,
-        placeholder: '0',
-      },
-      {
-        name: 'reference',
-        label: 'Référence',
-        type: 'text',
-        required: false,
-        placeholder: 'Ex : Paiement vente #V-001',
+        options: MODE_PAIEMENT_OPTIONS,
       },
       {
         name: 'dateOperation',
-        label: 'Date d’opération',
-        type: 'custom',
+        label: 'Date (vide = maintenant)',
+        type: 'datetime-local',
         required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value.slice(0, 16) : ''}
-            onChange={(e) => props.onChange(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          />
-        ),
       },
+      {
+        name: 'libelle',
+        label: 'Libellé',
+        type: 'text',
+        required: false,
+        placeholder: 'Ex : Achat de fournitures',
+      },
+      { name: 'notes', label: 'Notes', type: 'textarea', required: false },
     ],
     []
   );
 
   const columns: Column<JournalTresorerieDTO>[] = useMemo(
     () => [
-      { key: 'id', title: 'ID', width: '60px' },
+      { key: 'reference', title: 'Référence', width: '170px', render: (v: unknown) => String(v ?? '-') },
+      { key: 'dateOperation', title: 'Date', width: '150px', type: 'datetime' },
       {
-        key: 'dateOperation',
-        title: 'Date',
-        width: '160px',
-        type: 'datetime',
-      },
-      {
-        key: 'type',
+        key: 'typeOperation',
         title: 'Type',
-        width: '110px',
-        render: (value: unknown) => {
-          const type = value as TypeOperationType;
-          return (
-            <span
-              className={
-                type === 'ENTREE'
-                  ? 'text-green-600 font-medium'
-                  : 'text-red-600 font-medium'
-              }
-            >
-              {TYPE_OPERATION_LABELS[type] ?? String(value ?? '-')}
-            </span>
-          );
-        },
+        width: '150px',
+        render: (_: unknown, j: JournalTresorerieDTO) =>
+          j.typeOperationLabel ?? (j.typeOperation ? TYPE_OPERATION_LABELS[j.typeOperation] : '-'),
       },
-      {
-        key: 'reference',
-        title: 'Référence',
-        render: (value: unknown) => String(value ?? '-'),
-      },
+      { key: 'libelle', title: 'Libellé', render: (v: unknown) => String(v ?? '-') },
       {
         key: 'montant',
         title: 'Montant',
         width: '140px',
-        render: (value: unknown) => usdCurrency(value),
+        render: (_: unknown, j: JournalTresorerieDTO) => (
+          <span className={j.typeOperation === 'DECAISSEMENT' ? 'text-red-600' : 'text-green-700'}>
+            {j.typeOperation === 'DECAISSEMENT' ? '− ' : '+ '}
+            {fcfa(j.montant)}
+          </span>
+        ),
+      },
+      {
+        key: 'typeDocument',
+        title: 'Origine',
+        width: '130px',
+        render: (_: unknown, j: JournalTresorerieDTO) =>
+          manuelle(j) ? 'Saisie manuelle' : j.documentSource ?? 'Paiement',
       },
     ],
     []
@@ -253,12 +227,13 @@ const JournalTresorerie: React.FC = () => {
     <div className="grid grid-cols-12 gap-6">
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
-          <h2 className="text-lg font-medium truncate mr-5">
-            Journal de trésorerie
-          </h2>
+          <h2 className="text-lg font-medium truncate mr-5">Journal de trésorerie</h2>
           <button
             type="button"
-            onClick={handleCreate}
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
             className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
@@ -270,28 +245,20 @@ const JournalTresorerie: React.FC = () => {
       <div className="col-span-12 md:col-span-4">
         <div className="intro-y box p-5">
           <p className="text-sm text-slate-600">Total entrées</p>
-          <p className="text-xl font-semibold text-green-600 mt-1">
-            {usdCurrency(entrees)}
-          </p>
+          <p className="text-xl font-semibold text-green-600 mt-1">{fcfa(entrees)}</p>
         </div>
       </div>
       <div className="col-span-12 md:col-span-4">
         <div className="intro-y box p-5">
           <p className="text-sm text-slate-600">Total sorties</p>
-          <p className="text-xl font-semibold text-red-600 mt-1">
-            {usdCurrency(sorties)}
-          </p>
+          <p className="text-xl font-semibold text-red-600 mt-1">{fcfa(sorties)}</p>
         </div>
       </div>
       <div className="col-span-12 md:col-span-4">
         <div className="intro-y box p-5">
           <p className="text-sm text-slate-600">Solde</p>
-          <p
-            className={`text-xl font-bold mt-1 ${
-              solde < 0 ? 'text-red-600' : 'text-theme-1'
-            }`}
-          >
-            {usdCurrency(solde)}
+          <p className={`text-xl font-bold mt-1 ${solde < 0 ? 'text-red-600' : 'text-theme-1'}`}>
+            {fcfa(solde)}
           </p>
         </div>
       </div>
@@ -301,11 +268,12 @@ const JournalTresorerie: React.FC = () => {
           <Form
             title={editing ? 'Modifier l’écriture' : 'Nouvelle écriture'}
             fields={formFields}
-            initialData={
-              (editing || { type: 'ENTREE', montant: '', reference: '', dateOperation: '' }) as Record<string, unknown>
-            }
+            initialData={(editing || VIDE) as unknown as Record<string, unknown>}
             onSubmit={handleFormSubmit}
-            onCancel={handleFormCancel}
+            onCancel={() => {
+              setShowForm(false);
+              setEditing(null);
+            }}
             submitText={editing ? 'Mettre à jour' : 'Ajouter'}
             loading={submitting}
           />
@@ -315,7 +283,7 @@ const JournalTresorerie: React.FC = () => {
       <ConfirmDialog
         isOpen={confirm.open}
         title="Supprimer l’écriture"
-        message="Êtes-vous sûr de vouloir supprimer cette écriture de trésorerie ? Cette action est irréversible."
+        message={`Supprimer l’écriture « ${confirm.item?.reference ?? ''} » ?`}
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirm({ open: false, item: null })}
       />
@@ -327,7 +295,9 @@ const JournalTresorerie: React.FC = () => {
           loading={loading}
           title="Mouvements du journal"
           onEdit={handleEdit}
-          onDelete={handleDelete}
+          canEdit={manuelle}
+          onDelete={(item) => setConfirm({ open: true, item })}
+          canDelete={manuelle}
           searchable={true}
           searchPlaceholder="Rechercher une écriture..."
           emptyMessage="Aucune écriture trouvée"

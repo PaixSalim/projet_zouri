@@ -14,6 +14,7 @@ import type {
 } from '../types/rh';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface FichePaieFormData {
   id?: number;
   employeId: number;
@@ -56,7 +57,7 @@ const FichesPaie: React.FC = () => {
       setFiches(data || []);
     } catch (error) {
       console.error('Erreur chargement fiches de paie:', error);
-      toast.error('Impossible de charger les fiches de paie');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les fiches de paie'));
       setFiches([]);
     } finally {
       setLoading(false);
@@ -89,21 +90,15 @@ const FichesPaie: React.FC = () => {
   const handleEdit = useCallback((fiche: FichePaieDTO): void => {
     setEditing({
       id: fiche.id,
-      employeId: fiche.employe?.id ?? 0,
+      employeId: fiche.employeId ?? fiche.employe?.id ?? 0,
       mois: fiche.mois !== undefined ? String(fiche.mois) : '',
       annee: fiche.annee !== undefined ? String(fiche.annee) : '',
       salaireBase:
         fiche.salaireBase !== undefined && fiche.salaireBase !== null
           ? String(fiche.salaireBase)
           : '',
-      primes:
-        fiche.primes !== undefined && fiche.primes !== null
-          ? String(fiche.primes)
-          : '',
-      retenues:
-        fiche.retenues !== undefined && fiche.retenues !== null
-          ? String(fiche.retenues)
-          : '',
+      primes: fiche.totalPrimes != null ? String(fiche.totalPrimes) : '',
+      retenues: fiche.totalRetenues != null ? String(fiche.totalRetenues) : '',
     });
     setShowForm(true);
   }, []);
@@ -122,7 +117,7 @@ const FichesPaie: React.FC = () => {
       await loadFiches();
     } catch (error) {
       console.error('Erreur suppression fiche de paie:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -135,35 +130,40 @@ const FichesPaie: React.FC = () => {
       const salaireBase = Number(data.salaireBase ?? 0);
       const primes = Number(data.primes ?? 0);
       const retenues = Number(data.retenues ?? 0);
-      const salaireNet = salaireBase + primes - retenues;
 
       try {
         setSubmitting(true);
+        // Même format pour créer et modifier (FichePaieCreateRequest.java) ;
+        // en modification, primes et retenues remplacent les lignes existantes.
+        const employeId = Number(data.employeId ?? editing?.employeId ?? 0);
+        if (!employeId) {
+          toast.error('Sélectionnez un employé');
+          return;
+        }
+        const request: FichePaieCreateRequest = {
+          employeId,
+          mois: mois || 1,
+          annee: annee || currentAnnee,
+          // Vide : le backend reprend le salaire de base de l'employé.
+          salaireBase: salaireBase > 0 ? salaireBase : undefined,
+          primes:
+            primes > 0
+              ? [{ typePrime: 'AUTRE', libelle: 'Primes', montant: primes }]
+              : [],
+          retenues:
+            retenues > 0
+              ? [{
+                  typePrime: 'AUTRE',
+                  typeRetenue: 'AUTRE',
+                  libelle: 'Retenues',
+                  montant: retenues,
+                }]
+              : [],
+        };
         if (editing?.id) {
-          const request: FichePaieUpdateRequest = {
-            mois: mois || undefined,
-            annee: annee || undefined,
-            salaireBase: salaireBase || undefined,
-            primes: primes || undefined,
-            retenues: retenues || undefined,
-            salaireNet: salaireNet !== 0 ? salaireNet : 1,
-          };
           await fichePaieService.update(editing.id, request);
           toast.success('Fiche de paie mise à jour');
         } else {
-          const employeId = Number(data.employeId ?? 0);
-          if (!employeId) {
-            toast.error('Sélectionnez un employé');
-            return;
-          }
-          const request: FichePaieCreateRequest = {
-            employe: { id: employeId },
-            mois: mois || 1,
-            annee: annee || currentAnnee,
-            salaireBase,
-            primes,
-            retenues,
-          };
           await fichePaieService.create(request);
           toast.success('Fiche de paie générée (salaire net calculé)');
         }
@@ -172,14 +172,12 @@ const FichesPaie: React.FC = () => {
         await loadFiches();
       } catch (error) {
         console.error('Erreur enregistrement fiche de paie:', error);
-        toast.error(
-          'Erreur : une fiche existe peut-être déjà pour cet employé sur cette période'
-        );
+        toast.error(getApiErrorMessage(error, 'Erreur : une fiche existe peut-être déjà pour cet employé sur cette période'));
       } finally {
         setSubmitting(false);
       }
     },
-    [currentAnnee, currentMois, editing?.id, loadFiches, toast]
+    [currentAnnee, currentMois, editing?.id, editing?.employeId, loadFiches, toast]
   );
 
   const handleFormCancel = useCallback((): void => {
@@ -270,9 +268,11 @@ const FichesPaie: React.FC = () => {
         title: 'Employé',
         width: '220px',
         render: (_: unknown, item: FichePaieDTO) =>
-          item.employe
-            ? `${item.employe.matricule ?? ''} — ${item.employe.nom ?? ''} ${item.employe.prenom ?? ''}`
-            : '-',
+          item.nomCompletEmploye
+            ? `${item.matriculeEmploye ?? ''} — ${item.nomCompletEmploye}`
+            : item.employe
+              ? `${item.employe.matricule ?? ''} — ${item.employe.nom ?? ''} ${item.employe.prenom ?? ''}`
+              : '-',
       },
       {
         key: 'periode',
@@ -291,13 +291,16 @@ const FichesPaie: React.FC = () => {
         key: 'primes',
         title: 'Primes',
         width: '110px',
-        render: (value: unknown) => usdCurrency(value),
+        // Le backend renvoie la liste des lignes et le total « totalPrimes ».
+        render: (_: unknown, item: FichePaieDTO) =>
+          usdCurrency(item.totalPrimes ?? item.primes),
       },
       {
         key: 'retenues',
         title: 'Retenues',
         width: '110px',
-        render: (value: unknown) => usdCurrency(value),
+        render: (_: unknown, item: FichePaieDTO) =>
+          usdCurrency(item.totalRetenues ?? item.retenues),
       },
       {
         key: 'salaireNet',
@@ -306,6 +309,12 @@ const FichesPaie: React.FC = () => {
         render: (value: unknown) => (
           <span className="font-medium">{usdCurrency(value)}</span>
         ),
+      },
+      {
+        key: 'statut',
+        title: 'Statut',
+        width: '110px',
+        render: (_: unknown, item: FichePaieDTO) => item.statutLabel ?? item.statut ?? '-',
       },
     ],
     []
@@ -366,8 +375,11 @@ const FichesPaie: React.FC = () => {
           columns={columns}
           loading={loading}
           title="Historique des fiches de paie"
+          // Modifiable et supprimable tant que la fiche est en brouillon
           onEdit={handleEdit}
+          canEdit={(f) => (f.statut ?? 'BROUILLON') === 'BROUILLON'}
           onDelete={handleDelete}
+          canDelete={(f) => (f.statut ?? 'BROUILLON') === 'BROUILLON'}
           searchable={true}
           searchPlaceholder="Rechercher une fiche..."
           emptyMessage="Aucune fiche de paie trouvée"

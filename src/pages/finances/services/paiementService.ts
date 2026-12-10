@@ -20,12 +20,17 @@ export const paiementService = {
     return apiService.post<PaiementDTO>(ENDPOINT, data);
   },
 
-  async update(id: number, data: PaiementRequest): Promise<PaiementDTO> {
-    return apiService.patch<PaiementDTO>(`${ENDPOINT}/${id}`, data);
+  async update(id: number, data: PaiementCreateRequest): Promise<PaiementDTO> {
+    // Seul un paiement EN_ATTENTE est modifiable (contrôlé par le backend).
+    return apiService.put<PaiementDTO>(`${ENDPOINT}/${id}`, data);
   },
 
   async annuler(id: number): Promise<void> {
-    return apiService.get<void>(`${ENDPOINT}/${id}/annuler`);
+    // Le backend « rejette » un paiement (POST /{id}/rejeter?motif=…).
+    return apiService.post<void>(
+      `${ENDPOINT}/${id}/rejeter?motif=${encodeURIComponent('Annulé par l’utilisateur')}`,
+      {}
+    );
   },
 
   async delete(id: number): Promise<void> {

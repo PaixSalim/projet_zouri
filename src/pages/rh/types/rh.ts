@@ -12,12 +12,31 @@ export const STATUT_EMPLOYE_OPTIONS: { value: StatutEmployeType; label: string }
     ([value, label]) => ({ value, label })
   );
 
-export type StatutCongeType = 'EN_ATTENTE' | 'APPROUVE' | 'REFUSE';
+export type StatutCongeType = 'EN_ATTENTE' | 'APPROUVE' | 'REFUSE' | 'ANNULE';
 
 export const STATUT_CONGE_LABELS: Record<StatutCongeType, string> = {
   EN_ATTENTE: 'En attente',
   APPROUVE: 'Approuvé',
   REFUSE: 'Refusé',
+  ANNULE: 'Annulé',
+};
+
+// Aligné sur l'enum backend TypeConge.java
+export type TypeCongeType =
+  | 'ANNUEL'
+  | 'MALADIE'
+  | 'MATERNITE'
+  | 'PATERNITE'
+  | 'SANS_SOLDE'
+  | 'EXCEPTIONNEL';
+
+export const TYPE_CONGE_LABELS: Record<TypeCongeType, string> = {
+  ANNUEL: 'Congé annuel',
+  MALADIE: 'Congé maladie',
+  MATERNITE: 'Congé maternité',
+  PATERNITE: 'Congé paternité',
+  SANS_SOLDE: 'Congé sans solde',
+  EXCEPTIONNEL: 'Congé exceptionnel',
 };
 
 export const STATUT_CONGE_OPTIONS: { value: StatutCongeType; label: string }[] =
@@ -52,13 +71,19 @@ export interface DepartementDTO {
   nomDepartement?: string;
   responsable?: string;
   employeDTOS?: EmployeRef[];
+  // Champs renvoyés par le backend (DepartementDTO.java)
+  description?: string | null;
+  responsableId?: number | null;
+  nomCompletResponsable?: string | null;
+  nombreEmployes?: number;
   casaDTO?: CasaRef | null;
 }
 
+// Forme attendue par le backend : le responsable est un employé.
 export interface DepartementRequest {
   nomDepartement?: string;
-  responsable?: string;
-  casaDTO?: { id: number };
+  description?: string;
+  responsableId?: number;
 }
 
 export interface PosteDTO {
@@ -76,6 +101,11 @@ export interface PosteRequest {
 }
 
 export interface EmployeDTO {
+  // Champs à plat renvoyés par le backend
+  departementId?: number | null;
+  nomDepartement?: string | null;
+  posteId?: number | null;
+  designationPoste?: string | null;
   id: number;
   matricule?: string;
   nom?: string;
@@ -97,28 +127,38 @@ export interface EmployeRequest {
   telephone?: string;
   dateEmbauche?: string;
   salaireBase?: number;
-  departement?: { id: number };
-  poste?: { id: number };
+  // Le backend attend des identifiants à plat.
+  departementId?: number;
+  posteId?: number;
 }
 
 export interface EmployeUpdateRequest extends EmployeRequest {
   statut?: StatutEmployeType;
 }
 
+// Champs renvoyés par le backend (CongeDTO.java)
 export interface CongeDTO {
   id: number;
+  employeId?: number;
+  nomCompletEmploye?: string;
+  typeConge?: TypeCongeType;
+  typeCongeLabel?: string;
   dateDebut?: string;
   dateFin?: string;
+  nombreJours?: number;
   motif?: string;
   statut?: StatutCongeType;
-  casa?: CasaRef | null;
+  statutLabel?: string;
+  commentaireApprobateur?: string;
 }
 
+// Forme attendue par le backend (CongeCreateRequest.java)
 export interface CongeRequest {
-  dateDebut?: string;
-  dateFin?: string;
+  employeId: number;
+  typeConge: TypeCongeType;
+  dateDebut: string;
+  dateFin: string;
   motif?: string;
-  casa?: { id: number };
 }
 
 export interface PresenceDTO {
@@ -138,6 +178,14 @@ export interface PresenceRequest {
 }
 
 export interface FichePaieDTO {
+  // Champs à plat renvoyés par le backend
+  statut?: 'BROUILLON' | 'VALIDEE' | 'PAYEE' | 'ANNULEE';
+  statutLabel?: string;
+  nomCompletEmploye?: string | null;
+  matriculeEmploye?: string | null;
+  totalPrimes?: number | null;
+  totalRetenues?: number | null;
+  employeId?: number | null;
   id: number;
   mois?: number;
   annee?: number;
@@ -149,13 +197,20 @@ export interface FichePaieDTO {
   casa?: CasaRef | null;
 }
 
+// Forme attendue par le backend (FichePaieCreateRequest.java) :
+// primes et retenues sont des listes de lignes typées.
 export interface FichePaieCreateRequest {
-  employe: { id: number };
+  employeId: number;
   mois: number;
   annee: number;
   salaireBase?: number;
-  primes?: number;
-  retenues?: number;
+  primes?: { typePrime: string; libelle?: string; montant: number }[];
+  retenues?: {
+    typePrime: string;
+    typeRetenue: string;
+    libelle?: string;
+    montant: number;
+  }[];
 }
 
 export interface FichePaieUpdateRequest {

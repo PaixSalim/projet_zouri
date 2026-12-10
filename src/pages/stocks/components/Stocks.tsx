@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, Plus, X } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext.tsx';
+import { useAuth } from '../../../contexts/AuthContext.tsx';
 import Table from '../../../components/Table.tsx';
+import { useCasa } from '../../../hooks/useCasa.ts';
 import stockService from '../services/stockService';
 import { produitService } from '../services/produitService';
 import {
@@ -12,10 +14,14 @@ import {
 import type { StockDTO, TypeMvstock } from '../types/stock';
 import type { ProduitDTO } from '../types/produit';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 type StockOpMode = 'entree' | 'sortie' | null;
 
 const Stocks: React.FC = () => {
   const toast = useToast();
+  const { casaId } = useCasa();
+  const { hasPermission } = useAuth();
+  const canOperate = hasPermission('STOCK_UPDATE');
 
   const [stocks, setStocks] = useState<StockDTO[]>([]);
   const [produits, setProduits] = useState<ProduitDTO[]>([]);
@@ -33,7 +39,7 @@ const Stocks: React.FC = () => {
       setStocks(response.content ?? []);
     } catch (error) {
       console.error('Erreur chargement stocks:', error);
-      toast.error('Impossible de charger les niveaux de stock');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les niveaux de stock'));
       setStocks([]);
     } finally {
       setLoading(false);
@@ -51,9 +57,16 @@ const Stocks: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadStocks();
-    loadProduits();
-  }, [loadStocks, loadProduits]);
+    if (casaId == null) {
+      setStocks([]);
+      setProduits([]);
+      setLoading(false);
+      return;
+    }
+
+    void loadStocks();
+    void loadProduits();
+  }, [casaId, loadStocks, loadProduits]);
 
   const openOperation = useCallback(
     (mode: Exclude<StockOpMode, null>, produitId?: number): void => {
@@ -111,7 +124,7 @@ const Stocks: React.FC = () => {
       await loadStocks();
     } catch (error) {
       console.error('Erreur opération de stock:', error);
-      toast.error('Erreur lors de lopération de stock');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de lopération de stock'));
     } finally {
       setOpLoading(false);
     }
@@ -126,23 +139,28 @@ const Stocks: React.FC = () => {
     () => [
       { key: 'id', title: 'ID', width: '70px' },
       {
-        key: 'produit',
+        key: 'produitLibelle',
         title: 'Produit',
         width: '260px',
-        render: (_: unknown, item: StockDTO) => item.produit?.libelle ?? '-',
+        render: (_: unknown, item: StockDTO) => item.produitLibelle ?? '-',
       },
       {
-        key: 'code',
+        key: 'produitCode',
         title: 'Code',
         width: '150px',
-        render: (_: unknown, item: StockDTO) => item.produit?.codeProduit ?? '-',
+        render: (_: unknown, item: StockDTO) => item.produitCode ?? '-',
       },
       {
-        key: 'locationStock',
+        key: 'locationNom',
         title: 'Emplacement',
         width: '150px',
-        render: (_: unknown, item: StockDTO) =>
-          item.locationStock?.nom ?? 'Principal',
+        render: (_: unknown, item: StockDTO) => item.locationNom ?? 'Principal',
+      },
+      {
+        key: 'quantiteDisponible',
+        title: 'Disponible',
+        width: '120px',
+        render: (value: unknown) => Number(value ?? 0),
       },
       {
         key: 'quantite',
@@ -157,12 +175,12 @@ const Stocks: React.FC = () => {
   const renderRowActions = useCallback(
     (item: StockDTO) => (
       <div className="flex items-center gap-1">
-        {item.produit?.id != null && (
+        {item.produitId != null && (
           <>
             <button
               type="button"
               title="Entrée de stock"
-              onClick={() => openOperation('entree', item.produit!.id)}
+              onClick={() => openOperation('entree', item.produitId)}
               className="flex items-center px-2 py-1 mr-1 text-green-700 hover:bg-green-50 rounded"
             >
               <ArrowDownToLine className="w-4 h-4 mr-1" />
@@ -171,7 +189,7 @@ const Stocks: React.FC = () => {
             <button
               type="button"
               title="Sortie de stock"
-              onClick={() => openOperation('sortie', item.produit!.id)}
+              onClick={() => openOperation('sortie', item.produitId)}
               className="flex items-center px-2 py-1 text-red-700 hover:bg-red-50 rounded"
             >
               <ArrowUpFromLine className="w-4 h-4 mr-1" />
@@ -186,19 +204,28 @@ const Stocks: React.FC = () => {
 
   return (
     <div className="grid grid-cols-12 gap-6">
+      {casaId == null && (
+        <div className="col-span-12 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          Sélectionnez une entreprise dans la barre supérieure pour consulter et gérer les stocks.
+        </div>
+      )}
+
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
           <h2 className="text-lg font-medium truncate mr-5">
             Gestion des Stocks
           </h2>
-          <button
-            type="button"
-            onClick={() => openOperation('entree')}
-            className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nouvelle entrée</span>
-          </button>
+          {canOperate && (
+            <button
+              type="button"
+              onClick={() => openOperation('entree')}
+              disabled={casaId == null}
+              className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2 disabled:opacity-50"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nouvelle entrée</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -322,7 +349,7 @@ const Stocks: React.FC = () => {
           showActions={true}
           onEdit={undefined}
           onDelete={undefined}
-          customActions={renderRowActions}
+          customActions={canOperate ? renderRowActions : undefined}
         />
       </div>
     </div>

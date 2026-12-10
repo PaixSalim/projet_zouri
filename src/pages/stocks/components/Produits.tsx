@@ -61,7 +61,7 @@ const Produits: React.FC = () => {
       title: 'Catégorie',
       width: '200px',
       render: (_: unknown, item: ProduitDTO) =>
-        item.categorieDTO?.designation ?? '-',
+        item.categorieDesignation ?? item.categorieDTO?.designation ?? '-',
     },
   ];
 

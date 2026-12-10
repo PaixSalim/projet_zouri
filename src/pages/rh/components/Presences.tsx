@@ -9,6 +9,7 @@ import employeService from '../services/employeService';
 import type { EmployeDTO, PresenceDTO, PresenceRequest } from '../types/rh';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface PresenceFormData {
   id?: number;
   employeId: number;
@@ -54,7 +55,7 @@ const Presences: React.FC = () => {
       setPresences(data || []);
     } catch (error) {
       console.error('Erreur chargement présences:', error);
-      toast.error('Impossible de charger les présences');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les présences'));
       setPresences([]);
     } finally {
       setLoading(false);
@@ -109,7 +110,7 @@ const Presences: React.FC = () => {
       await loadPresences();
     } catch (error) {
       console.error('Erreur suppression présence:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -156,9 +157,7 @@ const Presences: React.FC = () => {
         await loadPresences();
       } catch (error) {
         console.error('Erreur enregistrement présence:', error);
-        toast.error(
-          'Erreur lors de l’enregistrement : une présence existe peut-être déjà pour cet employé ce jour-là'
-        );
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement : une présence existe peut-être déjà pour cet employé ce jour-là'));
       } finally {
         setSubmitting(false);
       }

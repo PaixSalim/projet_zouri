@@ -11,6 +11,7 @@ import type {
   FournisseurRequest,
 } from '../types/achat';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 const Fournisseurs: React.FC = () => {
   const toast = useToast();
 
@@ -31,7 +32,7 @@ const Fournisseurs: React.FC = () => {
       setFournisseurs(data || []);
     } catch (error) {
       console.error('Erreur chargement fournisseurs:', error);
-      toast.error('Impossible de charger les fournisseurs');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les fournisseurs'));
       setFournisseurs([]);
     } finally {
       setLoading(false);
@@ -66,7 +67,7 @@ const Fournisseurs: React.FC = () => {
       await loadFournisseurs();
     } catch (error) {
       console.error('Erreur suppression fournisseur:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -111,7 +112,7 @@ const Fournisseurs: React.FC = () => {
         await loadFournisseurs();
       } catch (error) {
         console.error('Erreur enregistrement fournisseur:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }

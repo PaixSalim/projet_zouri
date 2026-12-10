@@ -171,7 +171,7 @@ export const useProduits = ({
         libelle: produit.libelle || '',
         prixHt: produit.prixHt ?? 0,
         tauxTva: produit.tauxTva ?? 0,
-        categorieId: produit.categorieDTO?.id,
+        categorieId: produit.categorieId ?? produit.categorieDTO?.id,
         taxeId: produit.taxeDTO?.id,
       });
 
@@ -259,10 +259,8 @@ export const useProduits = ({
             prixHt,
             prixTtc,
             tauxTva,
-            categorieDTO: { id: Number(formData.categorieId) },
-            taxeDTO: formData.taxeId
-              ? { id: Number(formData.taxeId) }
-              : undefined,
+            categorieId: Number(formData.categorieId),
+            taxeId: formData.taxeId ? Number(formData.taxeId) : undefined,
           };
 
           await produitService.create(createRequest);

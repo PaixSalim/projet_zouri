@@ -11,9 +11,9 @@ import type { ProduitDTO } from '../types/produit';
 import type {
   SeuilAlerteCreateRequest,
   SeuilAlerteDTO,
-  SeuilAlerteUpdateRequest,
 } from '../types/seuil';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface SeuilFormData {
   id?: number;
   produitId: number;
@@ -44,7 +44,7 @@ const SeuilsAlerte: React.FC = () => {
       setSeuils(data || []);
     } catch (error) {
       console.error('Erreur chargement seuils:', error);
-      toast.error('Impossible de charger les seuils d’alerte');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les seuils d’alerte'));
       setSeuils([]);
     } finally {
       setLoading(false);
@@ -77,7 +77,7 @@ const SeuilsAlerte: React.FC = () => {
   const handleEdit = useCallback((seuil: SeuilAlerteDTO): void => {
     setEditingSeuil({
       id: seuil.id,
-      produitId: seuil.produitDTO?.id ?? 0,
+      produitId: seuil.produitId ?? 0,
       seuilMinimum: seuil.seuilMinimum,
       seuilCritique: seuil.seuilCritique,
       notificationEmail: seuil.notificationEmail ?? false,
@@ -99,7 +99,7 @@ const SeuilsAlerte: React.FC = () => {
       await loadSeuils();
     } catch (error) {
       console.error('Erreur suppression seuil:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -112,28 +112,23 @@ const SeuilsAlerte: React.FC = () => {
       const seuilCritique = Number(data.seuilCritique ?? 0);
       const notificationEmail = Boolean(data.notificationEmail);
 
-      if (!editingSeuil?.id && !produitId) {
+      if (!produitId) {
         toast.error('Sélectionnez un produit');
         return;
       }
 
       try {
         setSubmitting(true);
+        const request: SeuilAlerteCreateRequest = {
+          produitId,
+          seuilMinimum,
+          seuilCritique,
+          notificationEmail,
+        };
         if (editingSeuil?.id) {
-          const request: SeuilAlerteUpdateRequest = {
-            seuilMinimum,
-            seuilCritique,
-            notificationEmail,
-          };
           await seuilAlerteService.update(editingSeuil.id, request);
           toast.success('Seuil d’alerte mis à jour');
         } else {
-          const request: SeuilAlerteCreateRequest = {
-            seuilMinimum,
-            seuilCritique,
-            notificationEmail,
-            produitDTO: { id: produitId },
-          };
           await seuilAlerteService.create(request);
           toast.success('Seuil d’alerte créé');
         }
@@ -143,7 +138,7 @@ const SeuilsAlerte: React.FC = () => {
         await loadSeuils();
       } catch (error) {
         console.error('Erreur enregistrement seuil:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
@@ -219,7 +214,7 @@ const SeuilsAlerte: React.FC = () => {
         title: 'Produit',
         width: '260px',
         render: (_: unknown, item: SeuilAlerteDTO) =>
-          item.produitDTO?.libelle ?? item.produitDTO?.codeProduit ?? '-',
+          item.produitLibelle ?? item.produitCode ?? '-',
       },
       {
         key: 'seuilMinimum',

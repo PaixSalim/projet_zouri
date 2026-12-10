@@ -48,7 +48,7 @@ export const uniteMesureService = {
     id: number,
     request: UniteMesureUpdateRequest
   ): Promise<UniteMesureDTO> {
-    return await apiService.patch<UniteMesureDTO>(
+    return await apiService.put<UniteMesureDTO>( // backend : PUT
       `/unites-mesure/${id}`,
       request
     );

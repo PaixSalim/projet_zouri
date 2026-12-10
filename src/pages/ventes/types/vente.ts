@@ -24,14 +24,25 @@ export const STATUT_CLIENT_OPTIONS: { value: StatutClientType; label: string }[]
     ([value, label]) => ({ value, label })
   );
 
-export type EtatFactureType = 'BROUILLON' | 'EMISE' | 'PAYEE' | 'ANNULEE';
+export type EtatFactureType =
+  | 'BROUILLON'
+  | 'EMISE'
+  | 'PARTIELLEMENT_PAYEE'
+  | 'PAYEE'
+  | 'EN_RETARD'
+  | 'ANNULEE';
 
 export const ETAT_FACTURE_LABELS: Record<EtatFactureType, string> = {
   BROUILLON: 'Brouillon',
   EMISE: 'Émise',
+  PARTIELLEMENT_PAYEE: 'Partiellement payée',
   PAYEE: 'Payée',
+  EN_RETARD: 'En retard',
   ANNULEE: 'Annulée',
 };
+
+/** États qu'on peut choisir à la main (les autres sont calculés par le backend). */
+export const ETAT_FACTURE_MANUELS: EtatFactureType[] = ['EMISE', 'PAYEE', 'ANNULEE'];
 
 export const ETAT_FACTURE_OPTIONS: { value: EtatFactureType; label: string }[] =
   (Object.entries(ETAT_FACTURE_LABELS) as [EtatFactureType, string][]).map(
@@ -103,16 +114,26 @@ export interface VenteDTO {
   detailVente?: string;
   montantTotal?: number | null;
   statutVente?: StatutVenteType;
+  clientId?: number | null;
+  nomClient?: string | null;
   client?: ClientDTO | null;
   ligneVentes?: LigneVenteDTO[];
   casa?: CasaRef | null;
 }
 
+// Forme attendue par le backend (VenteCreateRequest.java).
+export interface LigneVenteCreateRequest {
+  produitId: number;
+  quantite: number;
+  prixUnitVente?: number;
+  tauxTva?: number;
+  remise?: number;
+}
+
 export interface VenteCreateRequest {
-  client: { id: number };
-  dateVente?: string;
+  clientId: number;
   detailVente?: string;
-  casa?: { id: number };
+  lignes: LigneVenteCreateRequest[];
 }
 
 export interface VenteUpdateRequest {
@@ -126,18 +147,24 @@ export interface FactureDTO {
   dateFacture?: string;
   montantTTC?: number | null;
   etat?: EtatFactureType;
+  casaId?: number | null;
   vente?: VenteDTO | null;
   casa?: CasaRef | null;
 }
 
+/** Corps attendu par POST /factures (FactureCreateRequest backend). */
 export interface FactureCreateRequest {
-  vente: { id: number };
-  dateFacture?: string;
+  venteId: number;
+  dateEcheance?: string;
+  notes?: string;
+  /** Si absent, le backend reprend les montants de la vente. */
   montantTTC?: number;
 }
 
+/** Corps attendu par PATCH /factures/{id} (facture en brouillon uniquement). */
 export interface FactureUpdateRequest {
-  dateFacture?: string;
+  dateEcheance?: string;
+  notes?: string;
   montantTTC?: number;
 }
 
@@ -172,23 +199,46 @@ export interface DevisUpdateRequest {
   dateExpiration?: string;
 }
 
+// Aligné sur l'enum backend MotifAvoir.java
+export type MotifAvoirType =
+  | 'RETOUR_PRODUIT'
+  | 'PRODUIT_DEFECTUEUX'
+  | 'ERREUR_FACTURATION'
+  | 'REMISE_COMMERCIALE'
+  | 'AUTRE';
+
+export const MOTIF_AVOIR_LABELS: Record<MotifAvoirType, string> = {
+  RETOUR_PRODUIT: 'Retour produit',
+  PRODUIT_DEFECTUEUX: 'Produit défectueux',
+  ERREUR_FACTURATION: 'Erreur de facturation',
+  REMISE_COMMERCIALE: 'Remise commerciale',
+  AUTRE: 'Autre',
+};
+
+// Champs renvoyés par le backend (AvoirDTO.java)
 export interface AvoirDTO {
   id: number;
   numeroAvoir?: string;
   dateAvoir?: string;
   montant?: number | null;
-  vente?: VenteDTO | null;
-  casaDTO?: CasaRef | null;
+  statut?: 'BROUILLON' | 'EMIS' | 'REMBOURSE' | 'ANNULE';
+  statutLabel?: string;
+  motif?: MotifAvoirType;
+  motifLabel?: string;
+  motifDetail?: string;
+  notes?: string;
+  factureId?: number;
+  numFacture?: string;
+  nomClient?: string;
 }
 
+// Forme attendue par le backend (AvoirCreateRequest.java), création et modification
 export interface AvoirCreateRequest {
-  vente: { id: number };
-  dateAvoir?: string;
-  montant?: number;
+  factureId: number;
+  motif: MotifAvoirType;
+  motifDetail?: string;
+  montant: number;
+  notes?: string;
 }
 
-export interface AvoirUpdateRequest {
-  dateAvoir?: string;
-  numeroAvoir?: string;
-  montant?: number;
-}
+export type AvoirUpdateRequest = AvoirCreateRequest;

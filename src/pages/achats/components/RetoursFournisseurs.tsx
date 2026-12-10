@@ -4,292 +4,237 @@ import { useToast } from '../../../contexts/ToastContext.tsx';
 import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
-import NoCasaWarning from '../../../components/NoCasaWarning.tsx';
-import { useCasa } from '../../../contexts/CasaContext.tsx';
 import retourFournisseurService from '../services/retourFournisseurService';
 import fournisseurService from '../services/fournisseurService';
 import { produitService } from '../../stocks/services/produitService';
+import type { ProduitDTO } from '../../stocks/types/produit';
 import type { FormField } from '../../../components/Form';
-import type {
-  FournisseurDTO,
-  ProduitRefDTO,
-  RetourFournisseurCreateRequest,
-  RetourFournisseurDTO,
-  RetourFournisseurUpdateRequest,
+import {
+  MOTIF_RETOUR_LABELS,
+  type FournisseurDTO,
+  type MotifRetourType,
+  type RetourFournisseurCreateRequest,
+  type RetourFournisseurDTO,
+  type StatutRetourType,
 } from '../types/achat';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
+
 interface RetourFormData {
+  id?: number;
   fournisseurId: number;
   produitId: number;
-  quantite: number;
-  dateRetour: string;
+  quantite: string;
+  motif: MotifRetourType;
+  motifDetail: string;
 }
+
+const VIDE: RetourFormData = {
+  fournisseurId: 0,
+  produitId: 0,
+  quantite: '',
+  motif: 'PRODUIT_DEFECTUEUX',
+  motifDetail: '',
+};
+
+const fcfa = (v: unknown): string =>
+  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' }).format(Number(v) || 0);
+
+/** Un retour se modifie ou se supprime tant qu'il est en brouillon (règle backend). */
+const brouillon = (r: RetourFournisseurDTO): boolean => (r.statut ?? 'BROUILLON') === 'BROUILLON';
+
+// Étape suivante du cycle, selon le statut actuel
+const PROCHAINE_ACTION: Partial<
+  Record<StatutRetourType, { action: 'confirmer' | 'expedier' | 'accepter'; label: string }>
+> = {
+  BROUILLON: { action: 'confirmer', label: 'Confirmer' },
+  CONFIRME: { action: 'expedier', label: 'Expédier' },
+  EXPEDIE: { action: 'accepter', label: 'Accepté' },
+};
 
 const RetoursFournisseurs: React.FC = () => {
   const toast = useToast();
-  const { casaId } = useCasa();
 
   const [retours, setRetours] = useState<RetourFournisseurDTO[]>([]);
   const [fournisseurs, setFournisseurs] = useState<FournisseurDTO[]>([]);
-  const [produits, setProduits] = useState<ProduitRefDTO[]>([]);
+  const [produits, setProduits] = useState<ProduitDTO[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadingOptions, setLoadingOptions] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<RetourFormData | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirm, setConfirm] = useState<{
-    open: boolean;
-    item: RetourFournisseurDTO | null;
-  }>({ open: false, item: null });
+  const [actionId, setActionId] = useState<number | null>(null);
+  const [confirm, setConfirm] = useState<{ open: boolean; item: RetourFournisseurDTO | null }>({
+    open: false,
+    item: null,
+  });
 
   const loadRetours = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const data = await retourFournisseurService.findAll();
-      setRetours(data || []);
+      setRetours((await retourFournisseurService.findAll()) || []);
     } catch (error) {
-      console.error('Erreur chargement retours:', error);
-      toast.error('Impossible de charger les retours fournisseurs');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les retours'));
       setRetours([]);
     } finally {
       setLoading(false);
     }
   }, [toast]);
 
-  const loadOptions = useCallback(async (): Promise<void> => {
-    setLoadingOptions(true);
-    try {
-      const [frns, prods] = await Promise.all([
-        fournisseurService.findAll().catch(() => []),
-        produitService.findAllProduits().catch(() => []),
-      ]);
-      setFournisseurs(frns || []);
-      setProduits(prods || []);
-    } catch (error) {
-      console.error('Erreur chargement options:', error);
-    } finally {
-      setLoadingOptions(false);
-    }
-  }, []);
-
   useEffect(() => {
     loadRetours();
-    loadOptions();
-  }, [loadRetours, loadOptions]);
+    fournisseurService
+      .findAll()
+      .then((d) => setFournisseurs(d || []))
+      .catch(() => setFournisseurs([]));
+    produitService
+      .findAllProduits()
+      .then((d) => setProduits(d || []))
+      .catch(() => setProduits([]));
+  }, [loadRetours]);
 
-  const handleCreate = useCallback((): void => {
-    setEditing(null);
-    setShowForm(true);
-  }, []);
-
-  const handleEdit = useCallback((retour: RetourFournisseurDTO): void => {
+  const handleEdit = useCallback((r: RetourFournisseurDTO): void => {
     setEditing({
-      fournisseurId: retour.fournisseur?.id ?? 0,
-      produitId: retour.produit?.id ?? 0,
-      quantite: retour.quantite ?? 0,
-      dateRetour: retour.dateRetour ?? '',
+      id: r.id,
+      fournisseurId: r.fournisseurId ?? 0,
+      produitId: r.produitId ?? 0,
+      quantite: r.quantite != null ? String(r.quantite) : '',
+      motif: r.motif ?? 'AUTRE',
+      motifDetail: r.motifDetail ?? '',
     });
     setShowForm(true);
   }, []);
 
-  const handleDelete = useCallback((retour: RetourFournisseurDTO): void => {
-    setConfirm({ open: true, item: retour });
-  }, []);
-
   const handleConfirmDelete = useCallback(async (): Promise<void> => {
-    if (!confirm.item?.id) {
-      return;
-    }
+    if (!confirm.item?.id) return;
     try {
       await retourFournisseurService.delete(confirm.item.id);
       toast.success('Retour supprimé');
       await loadRetours();
     } catch (error) {
-      console.error('Erreur suppression retour:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
   }, [confirm.item, loadRetours, toast]);
+
+  const handleAction = useCallback(
+    async (r: RetourFournisseurDTO): Promise<void> => {
+      const etape = PROCHAINE_ACTION[r.statut ?? 'BROUILLON'];
+      if (!etape) return;
+      setActionId(r.id);
+      try {
+        await retourFournisseurService.action(r.id, etape.action);
+        toast.success(`Retour ${r.reference ?? ''} : ${etape.label.toLowerCase()}`);
+        await loadRetours();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'Action impossible'));
+      } finally {
+        setActionId(null);
+      }
+    },
+    [loadRetours, toast]
+  );
 
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
       const fournisseurId = Number(data.fournisseurId ?? 0);
       const produitId = Number(data.produitId ?? 0);
       const quantite = Number(data.quantite ?? 0);
-      const dateRetour =
-        typeof data.dateRetour === 'string' && data.dateRetour
-          ? `${data.dateRetour}:00`
-          : new Date().toISOString().slice(0, 19);
-
-      if (quantite <= 0) {
-        toast.error('La quantité doit être supérieure à zéro');
+      if (!fournisseurId || !produitId) {
+        toast.error('Sélectionnez un fournisseur et un produit');
         return;
       }
-
+      if (!(quantite > 0)) {
+        toast.error('La quantité doit être supérieure à 0');
+        return;
+      }
+      const produit = produits.find((p) => p.id === produitId);
+      const request: RetourFournisseurCreateRequest = {
+        fournisseurId,
+        produitId,
+        quantite,
+        motif: (data.motif as MotifRetourType) || 'AUTRE',
+        motifDetail: String(data.motifDetail ?? '').trim() || undefined,
+        // Valorisé au prix d'achat connu du produit
+        prixUnitaire: produit?.prixAchat != null ? Number(produit.prixAchat) : undefined,
+      };
       try {
         setSubmitting(true);
         if (editing?.id) {
-          const request: RetourFournisseurUpdateRequest = {
-            dateRetour,
-            quantite,
-          };
           await retourFournisseurService.update(editing.id, request);
           toast.success('Retour mis à jour');
         } else {
-          if (!casaId) {
-            toast.error('Une entreprise (casa) est requise pour créer un retour');
-            return;
-          }
-          if (!fournisseurId) {
-            toast.error('Sélectionnez un fournisseur');
-            return;
-          }
-          if (!produitId) {
-            toast.error('Sélectionnez un produit');
-            return;
-          }
-          const request: RetourFournisseurCreateRequest = {
-            dateRetour,
-            quantite,
-            fournisseur: { id: fournisseurId },
-            produit: { id: produitId },
-            casa: { id: casaId },
-          };
           await retourFournisseurService.create(request);
-          toast.success('Retour fournisseur créé');
+          toast.success('Retour créé (brouillon)');
         }
         setShowForm(false);
         setEditing(null);
         await loadRetours();
       } catch (error) {
-        console.error('Erreur enregistrement retour:', error);
-        toast.error('Erreur lors de l’enregistrement (stock insuffisant ?)');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [casaId, editing, loadRetours, toast]
+    [editing?.id, loadRetours, produits, toast]
   );
-
-  const handleFormCancel = useCallback((): void => {
-    setShowForm(false);
-    setEditing(null);
-  }, []);
 
   const formFields: FormField[] = useMemo(
     () => [
       {
         name: 'fournisseurId',
         label: 'Fournisseur',
-        type: 'custom',
+        type: 'select',
         required: true,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <select
-            value={typeof props.value === 'number' ? props.value : 0}
-            disabled={loadingOptions || !!editing?.id}
-            onChange={(e) =>
-              props.onChange(e.target.value ? Number(e.target.value) : 0)
-            }
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          >
-            <option value={0}>
-              {loadingOptions
-                ? 'Chargement...'
-                : fournisseurs.length === 0
-                  ? 'Aucun fournisseur disponible'
-                  : '-- Sélectionner un fournisseur --'}
-            </option>
-            {fournisseurs.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.nomFournisseur}
-              </option>
-            ))}
-          </select>
-        ),
+        options: [
+          { value: 0, label: '-- Sélectionner un fournisseur --' },
+          ...fournisseurs.map((f) => ({ value: f.id, label: f.nomFournisseur ?? `#${f.id}` })),
+        ],
       },
       {
         name: 'produitId',
         label: 'Produit',
-        type: 'custom',
+        type: 'select',
         required: true,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <select
-            value={typeof props.value === 'number' ? props.value : 0}
-            disabled={loadingOptions || !!editing?.id}
-            onChange={(e) =>
-              props.onChange(e.target.value ? Number(e.target.value) : 0)
-            }
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          >
-            <option value={0}>
-              {loadingOptions
-                ? 'Chargement...'
-                : produits.length === 0
-                  ? 'Aucun produit disponible'
-                  : '-- Sélectionner un produit --'}
-            </option>
-            {produits.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.libelle || p.codeProduit}
-              </option>
-            ))}
-          </select>
+        options: [
+          { value: 0, label: '-- Sélectionner un produit --' },
+          ...produits.map((p) => ({ value: p.id, label: p.libelle ?? `#${p.id}` })),
+        ],
+      },
+      { name: 'quantite', label: 'Quantité', type: 'number', required: true, placeholder: 'Ex : 2' },
+      {
+        name: 'motif',
+        label: 'Motif',
+        type: 'select',
+        required: true,
+        options: (Object.entries(MOTIF_RETOUR_LABELS) as [MotifRetourType, string][]).map(
+          ([value, label]) => ({ value, label })
         ),
       },
-      {
-        name: 'quantite',
-        label: 'Quantité',
-        type: 'number',
-        required: true,
-        placeholder: 'Ex : 5',
-      },
-      {
-        name: 'dateRetour',
-        label: 'Date du retour',
-        type: 'custom',
-        required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value.slice(0, 16) : ''}
-            onChange={(e) => props.onChange(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          />
-        ),
-      },
+      { name: 'motifDetail', label: 'Détail', type: 'textarea', required: false },
     ],
-    [editing?.id, fournisseurs, loadingOptions, produits]
+    [fournisseurs, produits]
   );
 
   const columns: Column<RetourFournisseurDTO>[] = useMemo(
     () => [
-      { key: 'id', title: 'ID', width: '60px' },
+      { key: 'reference', title: 'Référence', width: '150px', render: (v: unknown) => String(v ?? '-') },
+      { key: 'dateRetour', title: 'Date', width: '150px', type: 'datetime' },
+      { key: 'nomFournisseur', title: 'Fournisseur', render: (v: unknown) => String(v ?? '-') },
+      { key: 'produitLibelle', title: 'Produit', render: (v: unknown) => String(v ?? '-') },
+      { key: 'quantite', title: 'Qté', width: '70px', render: (v: unknown) => String(v ?? 0) },
       {
-        key: 'dateRetour',
-        title: 'Date du retour',
-        width: '180px',
-        type: 'datetime',
+        key: 'motif',
+        title: 'Motif',
+        width: '150px',
+        render: (_: unknown, r: RetourFournisseurDTO) => (r.motif ? MOTIF_RETOUR_LABELS[r.motif] : '-'),
       },
+      { key: 'montantTotal', title: 'Montant', width: '120px', render: (v: unknown) => fcfa(v) },
       {
-        key: 'quantite',
-        title: 'Quantité',
-        width: '110px',
-        render: (value: unknown) => Number(value ?? 0),
-      },
-      {
-        key: 'fournisseur',
-        title: 'Fournisseur',
-        width: '220px',
-        render: (_: unknown, item: RetourFournisseurDTO) =>
-          item.fournisseur?.nomFournisseur ?? '-',
-      },
-      {
-        key: 'produit',
-        title: 'Produit',
-        width: '240px',
-        render: (_: unknown, item: RetourFournisseurDTO) =>
-          item.produit?.libelle ?? item.produit?.codeProduit ?? '-',
+        key: 'statut',
+        title: 'Statut',
+        width: '120px',
+        render: (_: unknown, r: RetourFournisseurDTO) => r.statutLabel ?? r.statut ?? '-',
       },
     ],
     []
@@ -297,18 +242,16 @@ const RetoursFournisseurs: React.FC = () => {
 
   return (
     <div className="grid grid-cols-12 gap-6">
-      {!casaId && <NoCasaWarning />}
-
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
-          <h2 className="text-lg font-medium truncate mr-5">
-            Retours fournisseurs
-          </h2>
+          <h2 className="text-lg font-medium truncate mr-5">Retours fournisseurs</h2>
           <button
             type="button"
-            onClick={handleCreate}
-            disabled={!casaId}
-            className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
+            className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>Nouveau retour</span>
@@ -321,11 +264,12 @@ const RetoursFournisseurs: React.FC = () => {
           <Form
             title={editing ? 'Modifier le retour' : 'Ajouter un retour'}
             fields={formFields}
-            initialData={
-              (editing || { fournisseurId: 0, produitId: 0, quantite: 0, dateRetour: '' }) as Record<string, unknown>
-            }
+            initialData={(editing || VIDE) as unknown as Record<string, unknown>}
             onSubmit={handleFormSubmit}
-            onCancel={handleFormCancel}
+            onCancel={() => {
+              setShowForm(false);
+              setEditing(null);
+            }}
             submitText={editing ? 'Mettre à jour' : 'Ajouter'}
             loading={submitting}
           />
@@ -335,7 +279,7 @@ const RetoursFournisseurs: React.FC = () => {
       <ConfirmDialog
         isOpen={confirm.open}
         title="Supprimer le retour"
-        message={`Êtes-vous sûr de vouloir supprimer ce retour fournisseur ? Cette action est irréversible.`}
+        message={`Supprimer le retour « ${confirm.item?.reference ?? ''} » ?`}
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirm({ open: false, item: null })}
       />
@@ -345,9 +289,24 @@ const RetoursFournisseurs: React.FC = () => {
           data={retours}
           columns={columns}
           loading={loading}
-          title="Liste des retours fournisseurs"
+          title="Liste des retours"
           onEdit={handleEdit}
-          onDelete={handleDelete}
+          canEdit={brouillon}
+          onDelete={(item) => setConfirm({ open: true, item })}
+          canDelete={brouillon}
+          customActions={(item) => {
+            const etape = PROCHAINE_ACTION[item.statut ?? 'BROUILLON'];
+            return etape ? (
+              <button
+                type="button"
+                disabled={actionId === item.id}
+                onClick={() => handleAction(item)}
+                className="text-xs text-green-700 hover:text-green-600 ml-2 disabled:opacity-50"
+              >
+                {etape.label}
+              </button>
+            ) : null;
+          }}
           searchable={true}
           searchPlaceholder="Rechercher un retour..."
           emptyMessage="Aucun retour trouvé"

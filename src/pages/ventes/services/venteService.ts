@@ -33,7 +33,7 @@ export const venteService = {
   },
 
   async annuler(id: number): Promise<void> {
-    return apiService.patch<void>(`${ENDPOINT}/${id}/annuler`, {});
+    return apiService.post<void>(`${ENDPOINT}/${id}/annuler`, {}); // backend : POST
   },
 
   async delete(id: number): Promise<void> {

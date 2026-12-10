@@ -24,14 +24,18 @@ export const receptionService = {
     id: number,
     data: ReceptionUpdateRequest
   ): Promise<ReceptionDTO> {
-    return apiService.patch<ReceptionDTO>(
+    return apiService.put<ReceptionDTO>(
       `${ENDPOINT}/${id}`,
       data
     );
   },
 
+  async valider(id: number): Promise<ReceptionDTO> {
+    return apiService.post<ReceptionDTO>(`${ENDPOINT}/${id}/valider`, {});
+  },
+
   async annuler(id: number): Promise<void> {
-    return apiService.get<void>(`${ENDPOINT}/annuler/${id}`);
+    return apiService.post<void>(`${ENDPOINT}/${id}/annuler`, {}); // backend : POST /{id}/annuler
   },
 
   async delete(id: number): Promise<void> {

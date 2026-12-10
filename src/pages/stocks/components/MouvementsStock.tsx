@@ -5,6 +5,7 @@ import mouvementStockService from '../services/mouvementStockService';
 import { TYPE_MVSTOCK_LABELS } from '../types/stock';
 import type { MouvementStockDTO } from '../types/mouvement';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 const MouvementsStock: React.FC = () => {
   const toast = useToast();
 
@@ -18,7 +19,7 @@ const MouvementsStock: React.FC = () => {
       setMouvements(data || []);
     } catch (error) {
       console.error('Erreur chargement mouvements:', error);
-      toast.error('Impossible de charger les mouvements de stock');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les mouvements de stock'));
       setMouvements([]);
     } finally {
       setLoading(false);
@@ -34,11 +35,11 @@ const MouvementsStock: React.FC = () => {
       { key: 'id', title: 'ID', width: '70px' },
       { key: 'dateMvt', title: 'Date', width: '170px', type: 'datetime' },
       {
-        key: 'produit',
+        key: 'produitLibelle',
         title: 'Produit',
         width: '240px',
         render: (_: unknown, item: MouvementStockDTO) =>
-          item.produitDTO?.libelle ?? '-',
+          item.produitLibelle ?? '-',
       },
       {
         key: 'typeMvt',
@@ -55,18 +56,18 @@ const MouvementsStock: React.FC = () => {
         render: (value: unknown) => Number(value ?? 0),
       },
       {
-        key: 'source',
+        key: 'locationSourceNom',
         title: 'De',
         width: '140px',
         render: (_: unknown, item: MouvementStockDTO) =>
-          item.locationSource?.nom ?? '-',
+          item.locationSourceNom ?? '-',
       },
       {
-        key: 'dest',
+        key: 'locationDestinationNom',
         title: 'Vers',
         width: '140px',
         render: (_: unknown, item: MouvementStockDTO) =>
-          item.locationDestination?.nom ?? '-',
+          item.locationDestinationNom ?? '-',
       },
       {
         key: 'commentaire',

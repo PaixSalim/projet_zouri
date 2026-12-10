@@ -6,151 +6,145 @@ import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import remiseService from '../services/remiseService';
 import { produitService } from '../../stocks/services/produitService';
-import type { ProduitRefDTO } from '../../stocks/types/produit';
-import type { RemiseDTO, RemiseRequest } from '../types/finance';
+import type { ProduitDTO } from '../../stocks/types/produit';
+import type { RemiseDTO, RemiseRequest, TypeRemiseType } from '../types/finance';
 import type { FormField } from '../../../components/Form';
+
+import { getApiErrorMessage } from '../../../utils/apiError';
 
 interface RemiseFormData {
   id?: number;
   nomRemise: string;
-  pourcentage: string;
+  typeRemise: TypeRemiseType;
+  valeur: string;
+  plafondMontant: string;
   dateDebut: string;
   dateFin: string;
-  produits: number[];
+  produitIds: number[];
+  description: string;
 }
 
-const formatDate = (value: unknown): string => {
-  const raw = typeof value === 'string' ? value : '';
-  const d = raw.slice(0, 10);
-  if (d) {
-    const dt = new Date(`${d}T00:00:00`);
-    return isNaN(dt.getTime()) ? '-' : dt.toLocaleDateString('fr-FR');
-  }
-  return '-';
+const aujourdhui = (): string => new Date().toISOString().slice(0, 10);
+
+const VIDE = (): RemiseFormData => ({
+  nomRemise: '',
+  typeRemise: 'POURCENTAGE',
+  valeur: '',
+  plafondMontant: '',
+  dateDebut: aujourdhui(),
+  dateFin: '',
+  produitIds: [],
+  description: '',
+});
+
+const fcfa = (v: unknown): string =>
+  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' }).format(Number(v) || 0);
+
+const formatDate = (v: unknown): string => {
+  const d = (typeof v === 'string' ? v : '').slice(0, 10);
+  return d ? new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR') : '—';
 };
 
 const Remises: React.FC = () => {
   const toast = useToast();
 
   const [remises, setRemises] = useState<RemiseDTO[]>([]);
-  const [produits, setProduits] = useState<ProduitRefDTO[]>([]);
+  const [produits, setProduits] = useState<ProduitDTO[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadingProduits, setLoadingProduits] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<RemiseFormData | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [selectedProduits, setSelectedProduits] = useState<number[]>([]);
-  const [confirm, setConfirm] = useState<{
-    open: boolean;
-    item: RemiseDTO | null;
-  }>({ open: false, item: null });
+  const [confirm, setConfirm] = useState<{ open: boolean; item: RemiseDTO | null }>({
+    open: false,
+    item: null,
+  });
 
   const loadRemises = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const data = await remiseService.findAll();
-      setRemises(data || []);
+      setRemises((await remiseService.findAll()) || []);
     } catch (error) {
-      console.error('Erreur chargement remises:', error);
-      toast.error('Impossible de charger les remises');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les remises'));
       setRemises([]);
     } finally {
       setLoading(false);
     }
   }, [toast]);
 
-  const loadProduits = useCallback(async (): Promise<void> => {
-    setLoadingProduits(true);
-    try {
-      const data = await produitService.findAll();
-      setProduits(data || []);
-    } catch (error) {
-      console.error('Erreur chargement produits:', error);
-      setProduits([]);
-    } finally {
-      setLoadingProduits(false);
-    }
-  }, []);
-
   useEffect(() => {
     loadRemises();
-    loadProduits();
-  }, [loadRemises, loadProduits]);
+    produitService
+      .findAllProduits()
+      .then((d) => setProduits(d || []))
+      .catch(() => setProduits([]));
+  }, [loadRemises]);
 
-  const handleCreate = useCallback((): void => {
-    setEditing(null);
-    setSelectedProduits([]);
-    setShowForm(true);
-  }, []);
-
-  const handleEdit = useCallback((remise: RemiseDTO): void => {
-    setSelectedProduits((remise.produits ?? []).map((p) => p.id));
+  const handleEdit = useCallback((r: RemiseDTO): void => {
     setEditing({
-      id: remise.id,
-      nomRemise: remise.nomRemise ?? '',
-      pourcentage:
-        remise.pourcentage !== undefined && remise.pourcentage !== null
-          ? String(remise.pourcentage)
-          : '',
-      dateDebut: remise.dateDebut ?? '',
-      dateFin: remise.dateFin ?? '',
-      produits: (remise.produits ?? []).map((p) => p.id),
+      id: r.id,
+      nomRemise: r.nomRemise ?? '',
+      typeRemise: r.typeRemise ?? 'POURCENTAGE',
+      valeur: r.valeur != null ? String(r.valeur) : '',
+      plafondMontant: r.plafondMontant != null ? String(r.plafondMontant) : '',
+      dateDebut: (r.dateDebut ?? '').slice(0, 10),
+      dateFin: (r.dateFin ?? '').slice(0, 10),
+      produitIds: r.produitIds ?? [],
+      description: r.description ?? '',
     });
     setShowForm(true);
   }, []);
 
-  const handleDelete = useCallback((remise: RemiseDTO): void => {
-    setConfirm({ open: true, item: remise });
-  }, []);
-
   const handleConfirmDelete = useCallback(async (): Promise<void> => {
-    if (!confirm.item?.id) {
-      return;
-    }
+    if (!confirm.item?.id) return;
     try {
       await remiseService.delete(confirm.item.id);
       toast.success('Remise supprimée');
       await loadRemises();
     } catch (error) {
-      console.error('Erreur suppression remise:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
   }, [confirm.item, loadRemises, toast]);
 
-  const handleToggleProduit = useCallback((id: number): void => {
-    setSelectedProduits((prev) =>
-      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
-    );
-  }, []);
-
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
-      const nomRemise =
-        typeof data.nomRemise === 'string' ? data.nomRemise.trim() : '';
+      const nomRemise = String(data.nomRemise ?? '').trim();
+      const typeRemise = (data.typeRemise as TypeRemiseType) || 'POURCENTAGE';
+      const valeur = Number(data.valeur ?? 0);
+      const dateDebut = String(data.dateDebut ?? '').trim();
+      const dateFin = String(data.dateFin ?? '').trim();
       if (!nomRemise) {
         toast.error('Le nom de la remise est obligatoire');
         return;
       }
-
+      if (!(valeur > 0) || (typeRemise === 'POURCENTAGE' && valeur > 100)) {
+        toast.error(
+          typeRemise === 'POURCENTAGE'
+            ? 'Le pourcentage doit être compris entre 0 et 100'
+            : 'Le montant doit être supérieur à 0'
+        );
+        return;
+      }
+      if (!dateDebut) {
+        toast.error('La date de début est obligatoire');
+        return;
+      }
+      if (dateFin && dateFin < dateDebut) {
+        toast.error('La date de fin ne peut pas être avant la date de début');
+        return;
+      }
+      const plafond = Number(data.plafondMontant ?? 0);
       const request: RemiseRequest = {
         nomRemise,
-        pourcentage: Number(data.pourcentage ?? 0),
-        dateDebut:
-          typeof data.dateDebut === 'string' && data.dateDebut
-            ? data.dateDebut
-            : undefined,
-        dateFin:
-          typeof data.dateFin === 'string' && data.dateFin
-            ? data.dateFin
-            : undefined,
-        produits:
-          selectedProduits.length > 0
-            ? selectedProduits.map((id) => ({ id }))
-            : undefined,
+        typeRemise,
+        valeur,
+        plafondMontant: plafond > 0 ? plafond : undefined,
+        dateDebut,
+        dateFin: dateFin || undefined,
+        produitIds: Array.isArray(data.produitIds) ? (data.produitIds as number[]) : [],
+        description: String(data.description ?? '').trim() || undefined,
       };
-
       try {
         setSubmitting(true);
         if (editing?.id) {
@@ -164,122 +158,97 @@ const Remises: React.FC = () => {
         setEditing(null);
         await loadRemises();
       } catch (error) {
-        console.error('Erreur enregistrement remise:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [editing?.id, loadRemises, selectedProduits, toast]
+    [editing?.id, loadRemises, toast]
   );
-
-  const handleFormCancel = useCallback((): void => {
-    setShowForm(false);
-    setEditing(null);
-    setSelectedProduits([]);
-  }, []);
 
   const formFields: FormField[] = useMemo(
     () => [
+      { name: 'nomRemise', label: 'Nom', type: 'text', required: true, placeholder: 'Ex : Promo rentrée' },
       {
-        name: 'nomRemise',
-        label: 'Nom de la remise',
-        type: 'text',
+        name: 'typeRemise',
+        label: 'Type',
+        type: 'select',
         required: true,
-        placeholder: 'Ex : Promo rentrée',
+        options: [
+          { value: 'POURCENTAGE', label: 'Pourcentage (%)' },
+          { value: 'MONTANT_FIXE', label: 'Montant fixe (F CFA)' },
+        ],
       },
+      { name: 'valeur', label: 'Valeur', type: 'number', required: true, placeholder: 'Ex : 10' },
       {
-        name: 'pourcentage',
-        label: 'Pourcentage (%)',
+        name: 'plafondMontant',
+        label: 'Plafond (facultatif)',
         type: 'number',
         required: false,
-        placeholder: 'Ex : 10',
+        placeholder: 'Remise maximale en F CFA',
       },
+      { name: 'dateDebut', label: 'Début', type: 'date', required: true },
+      { name: 'dateFin', label: 'Fin (facultatif)', type: 'date', required: false },
       {
-        name: 'dateDebut',
-        label: 'Date de début',
-        type: 'date',
-        required: false,
-      },
-      {
-        name: 'dateFin',
-        label: 'Date de fin',
-        type: 'date',
-        required: false,
-      },
-      {
-        name: 'produits',
-        label: 'Produits concernés',
+        name: 'produitIds',
+        label: 'Produits concernés (aucun = tous)',
         type: 'custom',
-        required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <div className="border border-gray-300 rounded-md p-2 max-h-40 overflow-y-auto bg-white">
-            {loadingProduits ? (
-              <p className="text-sm text-slate-500">Chargement...</p>
-            ) : produits.length === 0 ? (
-              <p className="text-sm text-slate-500">Aucun produit disponible</p>
-            ) : (
-              produits.map((p) => {
-                const checked = selectedProduits.includes(p.id);
-                return (
-                  <label
-                    key={p.id}
-                    className="flex items-center gap-2 py-1 text-sm cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => handleToggleProduit(p.id)}
-                      className="w-4 h-4 text-theme-1 border-slate-300 rounded focus:ring-theme-1"
-                    />
-                    <span>
-                      {p.codeProduit ?? `#${p.id}`} — {p.libelle ?? ''}
-                    </span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        ),
-      },
+        fullWidth: true,
+        render: (props: { value: unknown; onChange: (v: unknown) => void }) => {
+          const choisis = Array.isArray(props.value) ? (props.value as number[]) : [];
+          return (
+            <div className="flex flex-wrap gap-3">
+              {produits.length === 0 && (
+                <span className="text-sm text-gray-500">Aucun produit</span>
+              )}
+              {produits.map((p) => (
+                <label key={p.id} className="inline-flex items-center gap-1 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={choisis.includes(p.id)}
+                    onChange={(e) =>
+                      props.onChange(
+                        e.target.checked
+                          ? [...choisis, p.id]
+                          : choisis.filter((id) => id !== p.id)
+                      )
+                    }
+                  />
+                  {p.libelle}
+                </label>
+              ))}
+            </div>
+          );
+        },
+      } as FormField,
+      { name: 'description', label: 'Description', type: 'textarea', required: false },
     ],
-    [handleToggleProduit, loadingProduits, produits, selectedProduits]
+    [produits]
   );
 
   const columns: Column<RemiseDTO>[] = useMemo(
     () => [
-      { key: 'id', title: 'ID', width: '60px' },
+      { key: 'nomRemise', title: 'Nom', render: (v: unknown) => String(v ?? '-') },
       {
-        key: 'nomRemise',
-        title: 'Nom',
-        width: '200px',
-        render: (value: unknown) => String(value ?? '-'),
+        key: 'valeur',
+        title: 'Valeur',
+        width: '130px',
+        render: (_: unknown, r: RemiseDTO) =>
+          r.typeRemise === 'MONTANT_FIXE' ? fcfa(r.valeur) : `${r.valeur ?? 0} %`,
       },
+      { key: 'dateDebut', title: 'Début', width: '110px', render: (v: unknown) => formatDate(v) },
+      { key: 'dateFin', title: 'Fin', width: '110px', render: (v: unknown) => formatDate(v) },
       {
-        key: 'pourcentage',
-        title: 'Pourcentage',
-        width: '110px',
-        render: (value: unknown) =>
-          value !== undefined && value !== null ? `${value} %` : '-',
-      },
-      {
-        key: 'dateDebut',
-        title: 'Début',
-        width: '120px',
-        render: (value: unknown) => formatDate(value),
-      },
-      {
-        key: 'dateFin',
-        title: 'Fin',
-        width: '120px',
-        render: (value: unknown) => formatDate(value),
-      },
-      {
-        key: 'produits',
+        key: 'nombreProduits',
         title: 'Produits',
-        width: '120px',
-        render: (_: unknown, item: RemiseDTO) =>
-          item.produits?.length ?? 0,
+        width: '90px',
+        render: (_: unknown, r: RemiseDTO) => (r.nombreProduits ? String(r.nombreProduits) : 'Tous'),
+      },
+      {
+        key: 'active',
+        title: 'En cours',
+        width: '90px',
+        render: (_: unknown, r: RemiseDTO) => (r.active ? 'Oui' : 'Non'),
       },
     ],
     []
@@ -292,7 +261,10 @@ const Remises: React.FC = () => {
           <h2 className="text-lg font-medium truncate mr-5">Remises</h2>
           <button
             type="button"
-            onClick={handleCreate}
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
             className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
@@ -306,11 +278,12 @@ const Remises: React.FC = () => {
           <Form
             title={editing ? 'Modifier la remise' : 'Ajouter une remise'}
             fields={formFields}
-            initialData={
-              (editing || { nomRemise: '', pourcentage: '', dateDebut: '', dateFin: '' }) as Record<string, unknown>
-            }
+            initialData={(editing || VIDE()) as unknown as Record<string, unknown>}
             onSubmit={handleFormSubmit}
-            onCancel={handleFormCancel}
+            onCancel={() => {
+              setShowForm(false);
+              setEditing(null);
+            }}
             submitText={editing ? 'Mettre à jour' : 'Ajouter'}
             loading={submitting}
           />
@@ -320,7 +293,7 @@ const Remises: React.FC = () => {
       <ConfirmDialog
         isOpen={confirm.open}
         title="Supprimer la remise"
-        message={`Êtes-vous sûr de vouloir supprimer la remise "${confirm.item?.nomRemise}" ? Cette action est irréversible.`}
+        message={`Supprimer la remise « ${confirm.item?.nomRemise ?? ''} » ?`}
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirm({ open: false, item: null })}
       />
@@ -332,7 +305,7 @@ const Remises: React.FC = () => {
           loading={loading}
           title="Liste des remises"
           onEdit={handleEdit}
-          onDelete={handleDelete}
+          onDelete={(item) => setConfirm({ open: true, item })}
           searchable={true}
           searchPlaceholder="Rechercher une remise..."
           emptyMessage="Aucune remise trouvée"

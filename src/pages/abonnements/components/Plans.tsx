@@ -15,6 +15,7 @@ import {
 } from '../types/abonnement';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface PlanFormData {
   id?: number;
   typePlan: TypePlanType;
@@ -35,7 +36,7 @@ interface PlanFormData {
 }
 
 const EMPTY_FORM: PlanFormData = {
-  typePlan: 'FREE',
+  typePlan: 'TRIAL',
   nom: '',
   description: '',
   devise: 'EUR',
@@ -54,13 +55,15 @@ const EMPTY_FORM: PlanFormData = {
 
 const typeBadge = (type: TypePlanType): string => {
   switch (type) {
-    case 'FREE':
+    case 'TRIAL':
       return 'bg-gray-100 text-gray-700';
     case 'STARTER':
       return 'bg-blue-100 text-blue-700';
-    case 'PRO':
+    case 'STANDARD':
       return 'bg-purple-100 text-purple-700';
-    case 'ENTERPRISE':
+    case 'PREMIUM':
+      return 'bg-indigo-100 text-indigo-700';
+    case 'ENTREPRISE':
       return 'bg-yellow-100 text-yellow-700';
     default:
       return 'bg-gray-100 text-gray-700';
@@ -87,7 +90,7 @@ const Plans: React.FC = () => {
       setPlans(data || []);
     } catch (error) {
       console.error('Erreur chargement plans:', error);
-      toast.error('Impossible de charger les plans');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les plans'));
       setPlans([]);
     } finally {
       setLoading(false);
@@ -106,7 +109,7 @@ const Plans: React.FC = () => {
   const handleEdit = useCallback((plan: PlanDTO): void => {
     setEditing({
       id: plan.id,
-      typePlan: plan.typePlan ?? 'FREE',
+      typePlan: plan.typePlan ?? 'TRIAL',
       nom: plan.nom ?? '',
       description: plan.description ?? '',
       devise: plan.devise ?? 'EUR',
@@ -151,7 +154,7 @@ const Plans: React.FC = () => {
       await loadPlans();
     } catch (error) {
       console.error('Erreur suppression plan:', error);
-      toast.error("Erreur lors de la suppression (le plan peut avoir des abonnés actifs)");
+      toast.error(getApiErrorMessage(error, "Erreur lors de la suppression (le plan peut avoir des abonnés actifs)"));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -170,7 +173,7 @@ const Plans: React.FC = () => {
         await loadPlans();
       } catch (error) {
         console.error('Erreur activation plan:', error);
-        toast.error('Erreur lors du changement de statut');
+        toast.error(getApiErrorMessage(error, 'Erreur lors du changement de statut'));
       }
     },
     [loadPlans, toast]
@@ -183,7 +186,7 @@ const Plans: React.FC = () => {
         await loadPlans();
       } catch (error) {
         console.error('Erreur toggle populaire:', error);
-        toast.error('Erreur lors du changement de statut populaire');
+        toast.error(getApiErrorMessage(error, 'Erreur lors du changement de statut populaire'));
       }
     },
     [loadPlans, toast]
@@ -194,13 +197,13 @@ const Plans: React.FC = () => {
       try {
         await planService.dupliquer(plan.id, {
           nouveauNom: `${plan.nom} (copie)`,
-          nouveauType: plan.typePlan ?? 'FREE',
+          nouveauType: plan.typePlan ?? 'TRIAL',
         });
         toast.success('Plan dupliqué');
         await loadPlans();
       } catch (error) {
         console.error('Erreur duplication plan:', error);
-        toast.error('Erreur lors de la duplication');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la duplication'));
       }
     },
     [loadPlans, toast]
@@ -222,7 +225,7 @@ const Plans: React.FC = () => {
         return Number.isNaN(n) ? undefined : n;
       };
 
-      const typePlan = (data.typePlan as TypePlanType) || 'FREE';
+      const typePlan = (data.typePlan as TypePlanType) || 'TRIAL';
       const modulesInclus = Array.isArray(data.modulesInclus)
         ? (data.modulesInclus as string[])
         : [];
@@ -283,7 +286,7 @@ const Plans: React.FC = () => {
         await loadPlans();
       } catch (error) {
         console.error('Erreur enregistrement plan:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }

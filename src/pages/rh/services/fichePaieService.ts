@@ -20,8 +20,8 @@ export const fichePaieService = {
     return apiService.post<FichePaieDTO>(ENDPOINT, data);
   },
 
-  async update(id: number, data: FichePaieUpdateRequest): Promise<FichePaieDTO> {
-    return apiService.patch<FichePaieDTO>(`${ENDPOINT}/${id}`, data);
+  async update(id: number, data: FichePaieCreateRequest): Promise<FichePaieDTO> {
+    return apiService.put<FichePaieDTO>(`${ENDPOINT}/${id}`, data);
   },
 
   async delete(id: number): Promise<void> {

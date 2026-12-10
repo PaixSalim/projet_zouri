@@ -18,6 +18,7 @@ import {
   type StatutPaiementType,
 } from '../types/abonnement';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 const factureBadge = (statut?: StatutFactureType): string => {
   switch (statut) {
     case 'BROUILLON':
@@ -90,7 +91,7 @@ const FacturesAbonnement: React.FC = () => {
       setFactures(data?.content || []);
     } catch (error) {
       console.error('Erreur chargement factures:', error);
-      toast.error('Impossible de charger les factures');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les factures'));
       setFactures([]);
     } finally {
       setLoading(false);
@@ -114,7 +115,7 @@ const FacturesAbonnement: React.FC = () => {
         setPaiements(pays || []);
       } catch (error) {
         console.error('Erreur chargement détails facture:', error);
-        toast.error('Impossible de charger les détails');
+        toast.error(getApiErrorMessage(error, 'Impossible de charger les détails'));
       } finally {
         setLoadingDetail(false);
       }
@@ -135,7 +136,7 @@ const FacturesAbonnement: React.FC = () => {
       }
     } catch (error) {
       console.error('Erreur émission facture:', error);
-      toast.error('Erreur lors de l\'émission');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de l\'émission'));
     }
   }, [detail?.id, emettreConfirm, loadFactures, toast]);
 
@@ -151,7 +152,7 @@ const FacturesAbonnement: React.FC = () => {
       }
     } catch (error) {
       console.error('Erreur annulation facture:', error);
-      toast.error('Erreur lors de l\'annulation');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de l\'annulation'));
     }
   }, [annulerConfirm, detail?.id, loadFactures, toast]);
 
@@ -195,7 +196,7 @@ const FacturesAbonnement: React.FC = () => {
       }
     } catch (error) {
       console.error('Erreur enregistrement paiement:', error);
-      toast.error('Erreur lors de l\'enregistrement du paiement');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de l\'enregistrement du paiement'));
     } finally {
       setEnregistrant(false);
     }
@@ -222,7 +223,7 @@ const FacturesAbonnement: React.FC = () => {
         await loadFactures();
       } catch (error) {
         console.error('Erreur action paiement:', error);
-        toast.error('Erreur lors de l\'opération');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l\'opération'));
       }
     },
     [detail, loadFactures, toast]

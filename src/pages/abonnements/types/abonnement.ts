@@ -1,10 +1,11 @@
-export type TypePlanType = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+export type TypePlanType = 'TRIAL' | 'STARTER' | 'STANDARD' | 'PREMIUM' | 'ENTREPRISE';
 
 export const TYPE_PLAN_LABELS: Record<TypePlanType, string> = {
-  FREE: 'Gratuit',
+  TRIAL: 'Essai gratuit',
   STARTER: 'Starter',
-  PRO: 'Professionnel',
-  ENTERPRISE: 'Entreprise',
+  STANDARD: 'Standard',
+  PREMIUM: 'Premium',
+  ENTREPRISE: 'Entreprise',
 };
 
 export const TYPE_PLAN_OPTIONS: { value: TypePlanType; label: string }[] =

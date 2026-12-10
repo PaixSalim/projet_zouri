@@ -15,6 +15,7 @@ import {
 } from '../types/vente';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface DevisFormData {
   id?: number;
   clientId: number;
@@ -54,7 +55,7 @@ const Devis: React.FC = () => {
       setDevisList(data || []);
     } catch (error) {
       console.error('Erreur chargement devis:', error);
-      toast.error('Impossible de charger les devis');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les devis'));
       setDevisList([]);
     } finally {
       setLoading(false);
@@ -117,7 +118,7 @@ const Devis: React.FC = () => {
       await loadDevis();
     } catch (error) {
       console.error('Erreur suppression devis:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -142,7 +143,7 @@ const Devis: React.FC = () => {
       await loadDevis();
     } catch (error) {
       console.error('Erreur conversion devis:', error);
-      toast.error('Erreur lors de la conversion');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la conversion'));
     } finally {
       setConvertingId(null);
       setConvertConfirm({ open: false, item: null });
@@ -182,7 +183,7 @@ const Devis: React.FC = () => {
         await loadDevis();
       } catch (error) {
         console.error('Erreur enregistrement devis:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }

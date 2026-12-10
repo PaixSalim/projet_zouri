@@ -13,7 +13,9 @@ import type {
   FactureFournisseurRequest,
 } from '../types/achat';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface FactureFormData {
+  id?: number;
   commandeId: number;
   numeroFacture: string;
   dateFacture: string;
@@ -25,6 +27,9 @@ const usdCurrency = (value: unknown): string =>
     style: 'currency',
     currency: 'XOF',
   }).format(Number(value) || 0);
+
+const modifiable = (f: FactureFournisseurDTO): boolean =>
+  f.statut === 'BROUILLON' || f.statut === 'RECUE';
 
 const FacturesFournisseurs: React.FC = () => {
   const toast = useToast();
@@ -48,7 +53,7 @@ const FacturesFournisseurs: React.FC = () => {
       setFactures(data || []);
     } catch (error) {
       console.error('Erreur chargement factures:', error);
-      toast.error('Impossible de charger les factures fournisseurs');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les factures fournisseurs'));
       setFactures([]);
     } finally {
       setLoading(false);
@@ -63,7 +68,7 @@ const FacturesFournisseurs: React.FC = () => {
         .map((f) => f.commandeFournisseurDTO?.id)
         .filter((id): id is number => !!id);
       const nonFacturees = (data || []).filter(
-        (c) => c.etatCom === 'ENVOYEE' || c.etatCom === 'RECEPTIONNEE'
+        (c) => ['CONFIRME', 'ENVOYE', 'PARTIELLEMENT_RECU', 'RECU'].includes(c.etatCom ?? '')
       );
       const disponibles = nonFacturees.filter(
         (c) => !facturees.includes(c.id)
@@ -89,9 +94,10 @@ const FacturesFournisseurs: React.FC = () => {
 
   const handleEdit = useCallback((facture: FactureFournisseurDTO): void => {
     setEditing({
-      commandeId: facture.commandeFournisseurDTO?.id ?? 0,
+      id: facture.id,
+      commandeId: facture.commandeId ?? facture.commandeFournisseurDTO?.id ?? 0,
       numeroFacture: facture.numeroFacture ?? '',
-      dateFacture: facture.dateFacture ?? '',
+      dateFacture: (facture.dateFacture ?? '').slice(0, 16),
       montantTTC: facture.montantTTC ?? 0,
     });
     setShowForm(true);
@@ -112,11 +118,30 @@ const FacturesFournisseurs: React.FC = () => {
       await loadCommandes();
     } catch (error) {
       console.error('Erreur suppression facture:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
   }, [confirm.item, loadCommandes, loadFactures, toast]);
+
+  const handleAction = useCallback(
+    async (item: FactureFournisseurDTO, action: 'approuver' | 'payer'): Promise<void> => {
+      try {
+        if (action === 'approuver') {
+          await factureFournisseurService.approuver(item.id);
+          toast.success('Facture approuvée');
+        } else {
+          const solde = Number(item.montantRestant ?? item.montantTTC ?? 0);
+          await factureFournisseurService.payer(item.id, solde);
+          toast.success('Paiement enregistré');
+        }
+        await loadFactures();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'Action impossible'));
+      }
+    },
+    [loadFactures, toast]
+  );
 
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
@@ -143,11 +168,11 @@ const FacturesFournisseurs: React.FC = () => {
       const request: FactureFournisseurRequest = {
         numeroFacture,
         dateFacture: dateFacture || undefined,
-        montantTTC,
+        // Vide ou 0 : le backend reprend les montants de la commande.
+        montantTTC: montantTTC > 0 ? montantTTC : undefined,
       };
-      if (!editing?.id) {
-        request.commandeFournisseurDTO = { id: commandeId };
-      }
+      // La commande d'une facture existante ne change pas.
+      request.commandeId = editing?.id ? editing.commandeId || undefined : commandeId;
 
       try {
         setSubmitting(true);
@@ -164,7 +189,7 @@ const FacturesFournisseurs: React.FC = () => {
         await loadCommandes();
       } catch (error) {
         console.error('Erreur enregistrement facture:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
@@ -262,18 +287,27 @@ const FacturesFournisseurs: React.FC = () => {
         render: (value: unknown) => usdCurrency(value),
       },
       {
+        key: 'statut',
+        title: 'Statut',
+        width: '150px',
+        render: (_: unknown, item: FactureFournisseurDTO) =>
+          item.statutLabel ?? item.statut ?? '-',
+      },
+      {
         key: 'commande',
         title: 'Commande',
         width: '190px',
         render: (_: unknown, item: FactureFournisseurDTO) =>
-          item.commandeFournisseurDTO?.numCommande ?? '-',
+          item.numCommande ?? item.commandeFournisseurDTO?.numCommande ?? '-',
       },
       {
         key: 'fournisseur',
         title: 'Fournisseur',
         width: '200px',
         render: (_: unknown, item: FactureFournisseurDTO) =>
-          item.commandeFournisseurDTO?.fournisseur?.nomFournisseur ?? '-',
+          item.nomFournisseur ??
+          item.commandeFournisseurDTO?.fournisseur?.nomFournisseur ??
+          '-',
       },
     ],
     []
@@ -327,8 +361,33 @@ const FacturesFournisseurs: React.FC = () => {
           columns={columns}
           loading={loading}
           title="Liste des factures fournisseurs"
+          // Modifiable / supprimable tant qu'elle n'est pas approuvée
           onEdit={handleEdit}
+          canEdit={modifiable}
           onDelete={handleDelete}
+          canDelete={modifiable}
+          customActions={(item) => (
+            <>
+              {item.statut === 'RECUE' && (
+                <button
+                  type="button"
+                  onClick={() => handleAction(item, 'approuver')}
+                  className="text-xs text-green-700 hover:text-green-600 mr-2"
+                >
+                  Approuver
+                </button>
+              )}
+              {['APPROUVEE', 'PARTIELLEMENT_PAYEE', 'EN_RETARD'].includes(item.statut ?? '') && (
+                <button
+                  type="button"
+                  onClick={() => handleAction(item, 'payer')}
+                  className="text-xs text-theme-1 hover:underline mr-2"
+                >
+                  Payer le solde
+                </button>
+              )}
+            </>
+          )}
           searchable={true}
           searchPlaceholder="Rechercher une facture..."
           emptyMessage="Aucune facture trouvée"

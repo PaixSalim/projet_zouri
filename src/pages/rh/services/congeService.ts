@@ -21,13 +21,13 @@ export const congeService = {
   },
 
   async update(id: number, data: CongeRequest): Promise<CongeDTO> {
-    return apiService.patch<CongeDTO>(`${ENDPOINT}/${id}`, data);
+    return apiService.put<CongeDTO>(`${ENDPOINT}/${id}`, data);
   },
 
-  async updateStatut(id: number, statut: StatutCongeType): Promise<CongeDTO> {
-    return apiService.get<CongeDTO>(
-      `${ENDPOINT}/update-statut?id=${id}&statut=${encodeURIComponent(statut)}`
-    );
+  /** Approuve ou refuse une demande en attente. */
+  async decider(id: number, decision: 'approuver' | 'refuser', commentaire?: string): Promise<CongeDTO> {
+    const q = commentaire ? `?commentaire=${encodeURIComponent(commentaire)}` : '';
+    return apiService.post<CongeDTO>(`${ENDPOINT}/${id}/${decision}${q}`, {});
   },
 
   async delete(id: number): Promise<void> {

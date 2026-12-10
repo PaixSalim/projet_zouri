@@ -6,22 +6,33 @@ import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import commandeFournisseurService from '../services/commandeFournisseurService';
 import fournisseurService from '../services/fournisseurService';
+import { produitService } from '../../stocks/services/produitService';
+import type { ProduitDTO } from '../../stocks/types/produit';
+import LignesProduitsEditor, { type LigneProduitForm } from '../../../components/LignesProduitsEditor.tsx';
 import {
   ETAT_COMMANDE_LABELS,
+  ETAT_COMMANDE_MANUELS,
   ETAT_COMMANDE_OPTIONS,
   type CommandeFournisseurDTO,
   type CommandeFournisseurCreateRequest,
-  type CommandeFournisseurUpdateRequest,
   type EtatCommandeType,
   type FournisseurDTO,
 } from '../types/achat';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface CommandeFormData {
+  id?: number;
   fournisseurId: number;
-  dateCommandeFournisseur: string;
   detailsCommande: string;
+  lignes: LigneProduitForm[];
 }
+
+/** Seule une commande en brouillon se modifie (règle backend). */
+const enBrouillon = (c: CommandeFournisseurDTO): boolean => (c.etatCom ?? 'BROUILLON') === 'BROUILLON';
+/** Suppression possible tant que rien n'a été reçu ni facturé (EtatCommande.isAnnulable). */
+const supprimable = (c: CommandeFournisseurDTO): boolean =>
+  !['RECU', 'FACTURE', 'ANNULE', 'PARTIELLEMENT_RECU'].includes(c.etatCom ?? 'BROUILLON');
 
 const usdCurrency = (value: unknown): string =>
   new Intl.NumberFormat('fr-FR', {
@@ -34,6 +45,7 @@ const CommandesFournisseurs: React.FC = () => {
 
   const [commandes, setCommandes] = useState<CommandeFournisseurDTO[]>([]);
   const [fournisseurs, setFournisseurs] = useState<FournisseurDTO[]>([]);
+  const [produits, setProduits] = useState<ProduitDTO[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingFournisseurs, setLoadingFournisseurs] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -52,7 +64,7 @@ const CommandesFournisseurs: React.FC = () => {
       setCommandes(data || []);
     } catch (error) {
       console.error('Erreur chargement commandes:', error);
-      toast.error('Impossible de charger les commandes fournisseurs');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les commandes fournisseurs'));
       setCommandes([]);
     } finally {
       setLoading(false);
@@ -75,6 +87,10 @@ const CommandesFournisseurs: React.FC = () => {
   useEffect(() => {
     loadCommandes();
     loadFournisseurs();
+    produitService
+      .findAllProduits()
+      .then((d) => setProduits(d || []))
+      .catch(() => setProduits([]));
   }, [loadCommandes, loadFournisseurs]);
 
   const handleCreate = useCallback((): void => {
@@ -83,17 +99,18 @@ const CommandesFournisseurs: React.FC = () => {
   }, []);
 
   const handleEdit = useCallback((commande: CommandeFournisseurDTO): void => {
-    if (commande.etatCom !== 'BROUILLON') {
-      toast.error('Seules les commandes en brouillon peuvent être modifiées');
-      return;
-    }
     setEditing({
-      fournisseurId: commande.fournisseur?.id ?? 0,
-      dateCommandeFournisseur: commande.dateCommandeFournisseur ?? '',
+      id: commande.id,
+      fournisseurId: commande.fournisseurId ?? commande.fournisseur?.id ?? 0,
       detailsCommande: commande.detailsCommande ?? '',
+      lignes: (commande.lignes ?? []).map((l) => ({
+        produitId: l.produitId ?? 0,
+        quantite: Number(l.quantiteFournie ?? 1),
+        prixUnitaire: l.prixUniFrn != null ? Number(l.prixUniFrn) : undefined,
+      })),
     });
     setShowForm(true);
-  }, [toast]);
+  }, []);
 
   const handleDelete = useCallback((commande: CommandeFournisseurDTO): void => {
     setConfirm({ open: true, item: commande });
@@ -109,7 +126,7 @@ const CommandesFournisseurs: React.FC = () => {
       await loadCommandes();
     } catch (error) {
       console.error('Erreur suppression commande:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -127,7 +144,7 @@ const CommandesFournisseurs: React.FC = () => {
         await loadCommandes();
       } catch (error) {
         console.error('Erreur changement d’état:', error);
-        toast.error('Erreur lors du changement d’état');
+        toast.error(getApiErrorMessage(error, 'Erreur lors du changement d’état'));
       } finally {
         setChangingEtatId(null);
       }
@@ -137,51 +154,59 @@ const CommandesFournisseurs: React.FC = () => {
 
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
-      const fournisseurId = Number(data.fournisseurId ?? 0);
-      const dateCommandeFournisseur =
-        typeof data.dateCommandeFournisseur === 'string' &&
-        data.dateCommandeFournisseur
-          ? `${data.dateCommandeFournisseur}:00`
-          : undefined;
+      const fournisseurId = Number(data.fournisseurId ?? editing?.fournisseurId ?? 0);
       const detailsCommande =
         typeof data.detailsCommande === 'string'
           ? data.detailsCommande.trim() || undefined
           : undefined;
 
-      if (!editing?.id && !fournisseurId) {
+      if (!fournisseurId) {
         toast.error('Sélectionnez un fournisseur');
         return;
       }
 
       try {
         setSubmitting(true);
-        if (editing?.id) {
-          const request: CommandeFournisseurUpdateRequest = {
-            dateCommandeFournisseur,
-            detailsCommande,
-          };
-          await commandeFournisseurService.update(editing.id, request);
-          toast.success('Commande mise à jour');
-        } else {
+        {
+          const lignes = ((data.lignes as LigneProduitForm[] | undefined) ?? [])
+            .filter((l) => l.produitId && l.quantite > 0)
+            .map((l) => {
+              const p = produits.find((x) => x.id === l.produitId);
+              return {
+                produitId: l.produitId,
+                quantiteFournie: l.quantite,
+                prixUniFrn: Number(l.prixUnitaire ?? p?.prixAchat ?? p?.prixHt ?? 0),
+                tauxTva: Number(p?.tauxTva ?? 0),
+              };
+            });
+          if (lignes.length === 0) {
+            toast.error('Ajoutez au moins un produit à la commande');
+            return;
+          }
           const request: CommandeFournisseurCreateRequest = {
-            fournisseur: { id: fournisseurId },
-            dateCommandeFournisseur,
+            fournisseurId,
             detailsCommande,
+            lignes,
           };
-          await commandeFournisseurService.create(request);
-          toast.success('Commande créée (brouillon)');
+          if (editing?.id) {
+            await commandeFournisseurService.update(editing.id, request);
+            toast.success('Commande mise à jour');
+          } else {
+            await commandeFournisseurService.create(request);
+            toast.success('Commande créée (brouillon)');
+          }
         }
         setShowForm(false);
         setEditing(null);
         await loadCommandes();
       } catch (error) {
         console.error('Erreur enregistrement commande:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [editing, loadCommandes, toast]
+    [editing, loadCommandes, produits, toast]
   );
 
   const handleFormCancel = useCallback((): void => {
@@ -221,28 +246,30 @@ const CommandesFournisseurs: React.FC = () => {
         ),
       },
       {
-        name: 'dateCommandeFournisseur',
-        label: 'Date de la commande',
-        type: 'custom',
-        required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value.slice(0, 16) : ''}
-            onChange={(e) => props.onChange(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          />
-        ),
-      },
-      {
         name: 'detailsCommande',
         label: 'Détails',
         type: 'textarea',
         required: false,
         placeholder: 'Détails / remarques sur la commande',
       },
+      {
+        name: 'lignes',
+        label: 'Produits commandés (prix d’achat HT)',
+        type: 'custom',
+        required: true,
+        fullWidth: true,
+        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
+          <LignesProduitsEditor
+            produits={produits}
+            value={props.value}
+            onChange={props.onChange}
+            prixEditable
+            prixParDefaut={(p) => Number(p.prixAchat ?? p.prixHt ?? 0)}
+          />
+        ),
+      } as FormField,
     ],
-    [editing?.id, fournisseurs, loadingFournisseurs]
+    [editing?.id, fournisseurs, loadingFournisseurs, produits]
   );
 
   const columns: Column<CommandeFournisseurDTO>[] = useMemo(
@@ -265,7 +292,7 @@ const CommandesFournisseurs: React.FC = () => {
         title: 'Fournisseur',
         width: '200px',
         render: (_: unknown, item: CommandeFournisseurDTO) =>
-          item.fournisseur?.nomFournisseur ?? '-',
+          item.nomFournisseur ?? item.fournisseur?.nomFournisseur ?? '-',
       },
       {
         key: 'etatCom',
@@ -287,7 +314,7 @@ const CommandesFournisseurs: React.FC = () => {
         title: 'Lignes',
         width: '80px',
         render: (_: unknown, item: CommandeFournisseurDTO) =>
-          item.ligneCommandes?.length ?? 0,
+          item.nombreLignes ?? item.lignes?.length ?? item.ligneCommandes?.length ?? 0,
       },
       {
         key: 'detailsCommande',
@@ -323,7 +350,11 @@ const CommandesFournisseurs: React.FC = () => {
             title={editing ? 'Modifier la commande' : 'Ajouter une commande'}
             fields={formFields}
             initialData={
-              (editing || { fournisseurId: 0, dateCommandeFournisseur: '', detailsCommande: '' }) as Record<string, unknown>
+              (editing || {
+                fournisseurId: 0,
+                detailsCommande: '',
+                lignes: [{ produitId: 0, quantite: 1 }],
+              }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}
@@ -348,7 +379,9 @@ const CommandesFournisseurs: React.FC = () => {
           loading={loading}
           title="Liste des commandes"
           onEdit={handleEdit}
+          canEdit={enBrouillon}
           onDelete={handleDelete}
+          canDelete={supprimable}
           showActions={true}
           customActions={(item) => (
             <select
@@ -361,7 +394,11 @@ const CommandesFournisseurs: React.FC = () => {
               className="border border-gray-300 rounded-md px-2 py-1 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-theme-1"
               title="Changer l’état de la commande"
             >
-              {ETAT_COMMANDE_OPTIONS.map((opt) => (
+              {ETAT_COMMANDE_OPTIONS.filter(
+                (opt) =>
+                  opt.value === (item.etatCom ?? 'BROUILLON') ||
+                  ETAT_COMMANDE_MANUELS.includes(opt.value)
+              ).map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>

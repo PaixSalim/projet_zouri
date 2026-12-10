@@ -39,19 +39,24 @@ export const categorieService = {
     return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
   },
 
-  // Pas de route « /casa/{id} » : le backend filtre par structure
+  // GET /categories est déjà limité à la casa courante (casa de l'utilisateur,
+  // ou casa sélectionnée par le superadmin via X-Casa-ID). La route
+  // /categories/casa/{id} est réservée au superadmin : ne pas l'utiliser ici.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   findByCasa: (_casaId: number): Promise<CategorieDTO[]> => {
     return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
   },
 
-  // Lister toutes les catégories pour superadmin
   findAllCategorie: (): Promise<CategorieDTO[]> => {
-    return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
+    return apiService.getList<CategorieDTO>(
+      `${CATEGORIE_ENDPOINT}/all-categorie`
+    );
   },
 
-  // Pas de route « sous-catégories » : on renvoie la liste complète
-  findSousCategories: (): Promise<CategorieDTO[]> => {
-    return apiService.getList<CategorieDTO>(CATEGORIE_ENDPOINT);
+  findSousCategories: (id: number): Promise<CategorieDTO[]> => {
+    return apiService.getList<CategorieDTO>(
+      `${CATEGORIE_ENDPOINT}/${id}/sous-categories`
+    );
   },
 
   // Supprimer une catégorie

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, XCircle } from 'lucide-react';
+import { CheckCircle, Plus, XCircle } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext.tsx';
 import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
@@ -15,9 +15,20 @@ import type {
   ReceptionUpdateRequest,
 } from '../types/achat';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
+interface LigneSaisie {
+  ligneCommandeId: number;
+  produitId?: number;
+  libelle: string;
+  /** Reste à recevoir sur la commande (plafond backend) */
+  max: number;
+  quantiteRecu: number;
+}
+
 interface ReceptionFormData {
+  id?: number;
   commandeId: number;
-  dateReception: string;
+  lignes: LigneSaisie[];
 }
 
 const Receptions: React.FC = () => {
@@ -46,7 +57,7 @@ const Receptions: React.FC = () => {
       setReceptions(data || []);
     } catch (error) {
       console.error('Erreur chargement réceptions:', error);
-      toast.error('Impossible de charger les réceptions');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les réceptions'));
       setReceptions([]);
     } finally {
       setLoading(false);
@@ -58,7 +69,7 @@ const Receptions: React.FC = () => {
     try {
       const data = await commandeFournisseurService.findAll();
       const facturables = (data || []).filter(
-        (c) => c.etatCom === 'ENVOYEE' || c.etatCom === 'RECEPTION_PARTIELLE'
+        (c) => ['CONFIRME', 'ENVOYE', 'PARTIELLEMENT_RECU'].includes(c.etatCom ?? '')
       );
       setCommandes(facturables);
     } catch (error) {
@@ -79,13 +90,30 @@ const Receptions: React.FC = () => {
     setShowForm(true);
   }, []);
 
-  const handleEdit = useCallback((reception: ReceptionDTO): void => {
-    setEditing({
-      commandeId: reception.commande?.id ?? 0,
-      dateReception: reception.dateReception ?? '',
-    });
-    setShowForm(true);
-  }, []);
+  // En modification on repart des lignes de la commande, pré-remplies avec
+  // les quantités déjà saisies sur ce brouillon.
+  const handleEdit = useCallback(async (reception: ReceptionDTO): Promise<void> => {
+    const commandeId = reception.commandeId ?? reception.commande?.id ?? 0;
+    try {
+      const commande = await commandeFournisseurService.findById(commandeId);
+      const lignes: LigneSaisie[] = (commande.lignes ?? []).map((l) => {
+        const saisie = (reception.lignes ?? []).find(
+          (r) => r.ligneCommandeId === l.id || (!r.ligneCommandeId && r.produitId === l.produitId)
+        );
+        return {
+          ligneCommandeId: l.id,
+          produitId: l.produitId,
+          libelle: l.produitLibelle ?? `Produit #${l.produitId}`,
+          max: Number(l.quantiteFournie ?? 0) - Number(l.quantiteRecue ?? 0),
+          quantiteRecu: Number(saisie?.quantiteRecu ?? 0),
+        };
+      });
+      setEditing({ id: reception.id, commandeId, lignes });
+      setShowForm(true);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Impossible de charger la commande'));
+    }
+  }, [toast]);
 
   const handleDelete = useCallback((reception: ReceptionDTO): void => {
     setConfirm({ open: true, item: reception });
@@ -102,7 +130,7 @@ const Receptions: React.FC = () => {
       await loadCommandes();
     } catch (error) {
       console.error('Erreur suppression réception:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -123,19 +151,29 @@ const Receptions: React.FC = () => {
       await loadCommandes();
     } catch (error) {
       console.error('Erreur annulation réception:', error);
-      toast.error('Erreur lors de l’annulation');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de l’annulation'));
     } finally {
       setAnnulerConfirm({ open: false, item: null });
     }
   }, [annulerConfirm.item, loadCommandes, loadReceptions, toast]);
 
+  const handleValider = useCallback(
+    async (item: ReceptionDTO): Promise<void> => {
+      try {
+        await receptionService.valider(item.id);
+        toast.success('Réception validée : stock mis à jour');
+        await loadReceptions();
+        await loadCommandes();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la validation'));
+      }
+    },
+    [loadCommandes, loadReceptions, toast]
+  );
+
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
       const commandeId = Number(data.commandeId ?? 0);
-      const dateReception =
-        typeof data.dateReception === 'string' && data.dateReception
-          ? `${data.dateReception}:00`
-          : new Date().toISOString().slice(0, 19);
 
       if (!editing?.id && !commandeId) {
         toast.error('Sélectionnez une commande');
@@ -145,20 +183,37 @@ const Receptions: React.FC = () => {
       try {
         setSubmitting(true);
         if (editing?.id) {
-          const request: ReceptionUpdateRequest = {
-            dateReception,
-            lignes: [],
-          };
+          const lignes = ((data.lignes as LigneSaisie[] | undefined) ?? editing.lignes)
+            .filter((l) => l.quantiteRecu > 0)
+            .map((l) => ({
+              ligneCommandeId: l.ligneCommandeId,
+              produitId: l.produitId,
+              quantiteRecu: l.quantiteRecu,
+            }));
+          if (lignes.length === 0) {
+            toast.error('Saisissez au moins une quantité reçue');
+            return;
+          }
+          const request: ReceptionUpdateRequest = { commandeId: editing.commandeId, lignes };
           await receptionService.update(editing.id, request);
           toast.success('Réception mise à jour');
         } else {
-          const request: ReceptionCreateRequest = {
-            commande: { id: commandeId },
-            dateReception,
-            lignes: [],
-          };
+          // On reçoit par défaut tout ce qui reste à recevoir sur la commande.
+          const commande = await commandeFournisseurService.findById(commandeId);
+          const lignes = (commande.lignes ?? [])
+            .map((l) => ({
+              ligneCommandeId: l.id,
+              produitId: l.produitId,
+              quantiteRecu: Number(l.quantiteFournie ?? 0) - Number(l.quantiteRecue ?? 0),
+            }))
+            .filter((l) => l.quantiteRecu > 0);
+          if (lignes.length === 0) {
+            toast.error('Tout a déjà été reçu pour cette commande');
+            return;
+          }
+          const request: ReceptionCreateRequest = { commandeId, lignes };
           await receptionService.create(request);
-          toast.success('Réception créée');
+          toast.success('Réception créée : validez-la pour faire entrer le stock');
         }
         setShowForm(false);
         setEditing(null);
@@ -166,7 +221,7 @@ const Receptions: React.FC = () => {
         await loadCommandes();
       } catch (error) {
         console.error('Erreur enregistrement réception:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
@@ -210,20 +265,54 @@ const Receptions: React.FC = () => {
           </select>
         ),
       },
-      {
-        name: 'dateReception',
-        label: 'Date de réception',
-        type: 'custom',
-        required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value.slice(0, 16) : ''}
-            onChange={(e) => props.onChange(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          />
-        ),
-      },
+      ...(editing?.id
+        ? [
+            {
+              name: 'lignes',
+              label: 'Quantités reçues',
+              type: 'custom',
+              fullWidth: true,
+              render: (props: { value: unknown; onChange: (value: unknown) => void }) => {
+                const lignes = Array.isArray(props.value) ? (props.value as LigneSaisie[]) : [];
+                return (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-gray-600">
+                        <th className="py-1">Produit</th>
+                        <th className="py-1 w-32">Reste à recevoir</th>
+                        <th className="py-1 w-32">Reçu</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lignes.map((l, idx) => (
+                        <tr key={l.ligneCommandeId}>
+                          <td className="py-1">{l.libelle}</td>
+                          <td className="py-1">{l.max}</td>
+                          <td className="py-1">
+                            <input
+                              type="number"
+                              min={0}
+                              max={l.max}
+                              value={l.quantiteRecu}
+                              onChange={(e) =>
+                                props.onChange(
+                                  lignes.map((x, k) =>
+                                    k === idx ? { ...x, quantiteRecu: Number(e.target.value) || 0 } : x
+                                  )
+                                )
+                              }
+                              className="w-24 border border-gray-300 rounded-md px-2 py-1"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              },
+            } as FormField,
+          ]
+        : []),
     ],
     [commandes, editing?.id, loadingCommandes]
   );
@@ -242,20 +331,26 @@ const Receptions: React.FC = () => {
         title: 'Commande',
         width: '190px',
         render: (_: unknown, item: ReceptionDTO) =>
-          item.commande?.numCommande ?? '-',
+          item.numCommande ?? item.commande?.numCommande ?? '-',
       },
       {
         key: 'fournisseur',
         title: 'Fournisseur',
         width: '200px',
         render: (_: unknown, item: ReceptionDTO) =>
-          item.commande?.fournisseur?.nomFournisseur ?? '-',
+          item.nomFournisseur ?? item.commande?.fournisseur?.nomFournisseur ?? '-',
       },
       {
         key: 'lignes',
         title: 'Lignes',
         width: '90px',
-        render: (_: unknown, item: ReceptionDTO) => item.lignes?.length ?? 0,
+        render: (_: unknown, item: ReceptionDTO) => item.nombreLignes ?? item.lignes?.length ?? 0,
+      },
+      {
+        key: 'statut',
+        title: 'Statut',
+        width: '110px',
+        render: (_: unknown, item: ReceptionDTO) => item.statutLabel ?? item.statut ?? '-',
       },
     ],
     []
@@ -283,7 +378,7 @@ const Receptions: React.FC = () => {
             title={editing ? 'Modifier la réception' : 'Ajouter une réception'}
             fields={formFields}
             initialData={
-              (editing || { commandeId: 0, dateReception: '' }) as Record<string, unknown>
+              (editing || { commandeId: 0, lignes: [] }) as unknown as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}
@@ -304,7 +399,7 @@ const Receptions: React.FC = () => {
       <ConfirmDialog
         isOpen={annulerConfirm.open}
         title="Annuler la réception"
-        message="L'annulation sort les quantités du stock et décrémente les quantités reçues de la commande. Continuer ?"
+        message="Annuler ce brouillon de réception ? Aucun stock n'a encore été modifié."
         onConfirm={handleConfirmAnnuler}
         onCancel={() => setAnnulerConfirm({ open: false, item: null })}
       />
@@ -315,9 +410,22 @@ const Receptions: React.FC = () => {
           columns={columns}
           loading={loading}
           title="Liste des réceptions"
+          // Brouillon : modifiable, supprimable, validable
           onEdit={handleEdit}
+          canEdit={(r) => r.statut === 'BROUILLON'}
           onDelete={handleDelete}
-          customActions={(item) => (
+          canDelete={(r) => r.statut === 'BROUILLON'}
+          customActions={(item) =>
+            item.statut !== 'BROUILLON' ? null : (
+            <>
+            <button
+              type="button"
+              onClick={() => handleValider(item)}
+              className="inline-flex items-center gap-1 text-xs text-green-700 hover:text-green-600 mr-2"
+              title="Valider la réception (entrée en stock)"
+            >
+              <CheckCircle className="w-4 h-4" /> Valider
+            </button>
             <button
               type="button"
               onClick={() => handleAnnuler(item)}
@@ -326,6 +434,7 @@ const Receptions: React.FC = () => {
             >
               <XCircle className="w-4 h-4" />
             </button>
+            </>
           )}
           searchable={true}
           searchPlaceholder="Rechercher une réception..."

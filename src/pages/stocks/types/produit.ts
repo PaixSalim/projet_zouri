@@ -13,8 +13,12 @@ export interface ProduitDTO {
   prixHt: number;
   prixTtc: number;
   tauxTva: number;
+  prixAchat?: number | null;
   photo?: number | null;
   categorieDTO: CategorieDTO | null;
+  // Champs à plat renvoyés par le backend
+  categorieId?: number | null;
+  categorieDesignation?: string | null;
   ligneVentes?: unknown[];
   ligneCommandeFournisseurDTOS?: unknown[];
   mvstocks?: unknown[];
@@ -28,8 +32,11 @@ export interface ProduitCreateRequest {
   prixHt: number;
   prixTtc?: number;
   tauxTva: number;
-  categorieDTO: { id: number };
-  taxeDTO?: { id: number } | null;
+  prixAchat?: number | null;
+  // Le backend (ProduitDTO) attend des identifiants à plat.
+  categorieId: number;
+  taxeId?: number | null;
+  uniteMesureId?: number | null;
 }
 
 export interface ProduitUpdateRequest {

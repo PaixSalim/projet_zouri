@@ -5,57 +5,68 @@ import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import congeService from '../services/congeService';
-import { useCasa } from '../../../contexts/CasaContext.tsx';
+import employeService from '../services/employeService';
 import {
   STATUT_CONGE_LABELS,
-  STATUT_CONGE_OPTIONS,
-  type CasaRef,
+  TYPE_CONGE_LABELS,
   type CongeDTO,
   type CongeRequest,
+  type EmployeDTO,
   type StatutCongeType,
+  type TypeCongeType,
 } from '../types/rh';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
+
 interface CongeFormData {
   id?: number;
+  employeId: number;
+  typeConge: TypeCongeType;
   dateDebut: string;
   dateFin: string;
   motif: string;
 }
 
-const formatDate = (value: unknown): string => {
-  const raw = typeof value === 'string' ? value : '';
-  const d = raw.slice(0, 10);
-  if (d) {
-    const dt = new Date(`${d}T00:00:00`);
-    return isNaN(dt.getTime()) ? '-' : dt.toLocaleDateString('fr-FR');
-  }
-  return '-';
+const VIDE: CongeFormData = {
+  employeId: 0,
+  typeConge: 'ANNUEL',
+  dateDebut: '',
+  dateFin: '',
+  motif: '',
 };
+
+const formatDate = (value: unknown): string => {
+  const d = (typeof value === 'string' ? value : '').slice(0, 10);
+  if (!d) return '-';
+  const dt = new Date(`${d}T00:00:00`);
+  return isNaN(dt.getTime()) ? '-' : dt.toLocaleDateString('fr-FR');
+};
+
+/** Seule une demande en attente se modifie, se supprime ou se décide. */
+const enAttente = (c: CongeDTO): boolean => c.statut === 'EN_ATTENTE';
 
 const Conges: React.FC = () => {
   const toast = useToast();
-  const { casaId, codeCasa } = useCasa();
 
   const [conges, setConges] = useState<CongeDTO[]>([]);
+  const [employes, setEmployes] = useState<EmployeDTO[]>([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<CongeFormData | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [changingId, setChangingId] = useState<number | null>(null);
-  const [confirm, setConfirm] = useState<{
-    open: boolean;
-    item: CongeDTO | null;
-  }>({ open: false, item: null });
+  const [confirm, setConfirm] = useState<{ open: boolean; item: CongeDTO | null }>({
+    open: false,
+    item: null,
+  });
 
   const loadConges = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const data = await congeService.findAll();
-      setConges(data || []);
+      setConges((await congeService.findAll()) || []);
     } catch (error) {
-      console.error('Erreur chargement congés:', error);
-      toast.error('Impossible de charger les congés');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les congés'));
       setConges([]);
     } finally {
       setLoading(false);
@@ -64,6 +75,10 @@ const Conges: React.FC = () => {
 
   useEffect(() => {
     loadConges();
+    employeService
+      .findAll()
+      .then((d) => setEmployes(d || []))
+      .catch(() => setEmployes([]));
   }, [loadConges]);
 
   const handleCreate = useCallback((): void => {
@@ -72,66 +87,39 @@ const Conges: React.FC = () => {
   }, []);
 
   const handleEdit = useCallback((conge: CongeDTO): void => {
-    if (conge.statut !== 'EN_ATTENTE') {
-      toast.error('Seules les demandes en attente peuvent être modifiées');
-      return;
-    }
     setEditing({
       id: conge.id,
-      dateDebut: conge.dateDebut ?? '',
-      dateFin: conge.dateFin ?? '',
+      employeId: conge.employeId ?? 0,
+      typeConge: conge.typeConge ?? 'ANNUEL',
+      dateDebut: (conge.dateDebut ?? '').slice(0, 10),
+      dateFin: (conge.dateFin ?? '').slice(0, 10),
       motif: conge.motif ?? '',
     });
     setShowForm(true);
-  }, [toast]);
-
-  const handleDelete = useCallback((conge: CongeDTO): void => {
-    if (conge.statut !== 'EN_ATTENTE') {
-      toast.error('Seules les demandes en attente peuvent être supprimées');
-      return;
-    }
-    setConfirm({ open: true, item: conge });
-  }, [toast]);
+  }, []);
 
   const handleConfirmDelete = useCallback(async (): Promise<void> => {
-    if (!confirm.item?.id) {
-      return;
-    }
+    if (!confirm.item?.id) return;
     try {
       await congeService.delete(confirm.item.id);
       toast.success('Demande de congé supprimée');
       await loadConges();
     } catch (error) {
-      console.error('Erreur suppression congé:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
   }, [confirm.item, loadConges, toast]);
 
-  const handleChangeStatut = useCallback(
-    async (conge: CongeDTO, nouveauStatut: StatutCongeType): Promise<void> => {
-      if (!conge.id || nouveauStatut === conge.statut) {
-        return;
-      }
-      if (conge.statut !== 'EN_ATTENTE') {
-        toast.error(
-          'Seule une demande en attente peut être approuvée ou refusée'
-        );
-        return;
-      }
+  const handleDecision = useCallback(
+    async (conge: CongeDTO, decision: 'approuver' | 'refuser'): Promise<void> => {
       setChangingId(conge.id);
       try {
-        await congeService.updateStatut(conge.id, nouveauStatut);
-        toast.success(
-          nouveauStatut === 'APPROUVE'
-            ? 'Congé approuvé'
-            : 'Congé refusé'
-        );
+        await congeService.decider(conge.id, decision);
+        toast.success(decision === 'approuver' ? 'Congé approuvé' : 'Congé refusé');
         await loadConges();
       } catch (error) {
-        console.error('Erreur changement statut congé:', error);
-        toast.error('Erreur lors du changement de statut');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la décision'));
       } finally {
         setChangingId(null);
       }
@@ -141,24 +129,27 @@ const Conges: React.FC = () => {
 
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
-      const dateDebut =
-        typeof data.dateDebut === 'string' ? data.dateDebut.trim() : '';
-      const dateFin =
-        typeof data.dateFin === 'string' ? data.dateFin.trim() : '';
+      const employeId = Number(data.employeId ?? 0);
+      const dateDebut = String(data.dateDebut ?? '').trim();
+      const dateFin = String(data.dateFin ?? '').trim();
+      if (!employeId) {
+        toast.error('Sélectionnez un employé');
+        return;
+      }
       if (!dateDebut || !dateFin) {
         toast.error('Les dates de début et de fin sont obligatoires');
         return;
       }
-
-      const casa: CasaRef | undefined =
-        casaId && codeCasa ? { id: casaId, codeCasa } : undefined;
-
+      if (dateFin < dateDebut) {
+        toast.error('La date de fin ne peut pas être avant la date de début');
+        return;
+      }
       const request: CongeRequest = {
+        employeId,
+        typeConge: (data.typeConge as TypeCongeType) || 'ANNUEL',
         dateDebut,
         dateFin,
-        motif:
-          typeof data.motif === 'string' ? data.motif.trim() || undefined : undefined,
-        casa,
+        motif: String(data.motif ?? '').trim() || undefined,
       };
 
       try {
@@ -174,36 +165,40 @@ const Conges: React.FC = () => {
         setEditing(null);
         await loadConges();
       } catch (error) {
-        console.error('Erreur enregistrement congé:', error);
-        toast.error(
-          'Erreur lors de l’enregistrement : vérifiez la cohérence des dates'
-        );
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [casaId, codeCasa, editing?.id, loadConges, toast]
+    [editing?.id, loadConges, toast]
   );
-
-  const handleFormCancel = useCallback((): void => {
-    setShowForm(false);
-    setEditing(null);
-  }, []);
 
   const formFields: FormField[] = useMemo(
     () => [
       {
-        name: 'dateDebut',
-        label: 'Date de début',
-        type: 'date',
+        name: 'employeId',
+        label: 'Employé',
+        type: 'select',
         required: true,
+        options: [
+          { value: 0, label: '-- Sélectionner un employé --' },
+          ...employes.map((e) => ({
+            value: e.id,
+            label: `${e.prenom ?? ''} ${e.nom ?? ''}`.trim() || e.matricule || `#${e.id}`,
+          })),
+        ],
       },
       {
-        name: 'dateFin',
-        label: 'Date de fin',
-        type: 'date',
+        name: 'typeConge',
+        label: 'Type de congé',
+        type: 'select',
         required: true,
+        options: (Object.entries(TYPE_CONGE_LABELS) as [TypeCongeType, string][]).map(
+          ([value, label]) => ({ value, label })
+        ),
       },
+      { name: 'dateDebut', label: 'Date de début', type: 'date', required: true },
+      { name: 'dateFin', label: 'Date de fin', type: 'date', required: true },
       {
         name: 'motif',
         label: 'Motif',
@@ -212,37 +207,38 @@ const Conges: React.FC = () => {
         placeholder: 'Motif de la demande',
       },
     ],
-    []
+    [employes]
   );
 
   const columns: Column<CongeDTO>[] = useMemo(
     () => [
       { key: 'id', title: 'ID', width: '60px' },
       {
-        key: 'dateDebut',
-        title: 'Début',
-        width: '120px',
-        render: (value: unknown) => formatDate(value),
+        key: 'nomCompletEmploye',
+        title: 'Employé',
+        render: (value: unknown) => String(value ?? '-'),
       },
       {
-        key: 'dateFin',
-        title: 'Fin',
-        width: '120px',
-        render: (value: unknown) => formatDate(value),
+        key: 'typeConge',
+        title: 'Type',
+        width: '150px',
+        render: (_: unknown, item: CongeDTO) =>
+          item.typeCongeLabel ?? (item.typeConge ? TYPE_CONGE_LABELS[item.typeConge] : '-'),
       },
+      { key: 'dateDebut', title: 'Début', width: '110px', render: (v: unknown) => formatDate(v) },
+      { key: 'dateFin', title: 'Fin', width: '110px', render: (v: unknown) => formatDate(v) },
       {
-        key: 'motif',
-        title: 'Motif',
+        key: 'nombreJours',
+        title: 'Jours',
+        width: '70px',
         render: (value: unknown) => String(value ?? '-'),
       },
       {
         key: 'statut',
         title: 'Statut',
-        width: '130px',
-        render: (value: unknown) => {
-          const statut = value as StatutCongeType;
-          return STATUT_CONGE_LABELS[statut] ?? String(value ?? '-');
-        },
+        width: '110px',
+        render: (_: unknown, item: CongeDTO) =>
+          item.statutLabel ?? STATUT_CONGE_LABELS[item.statut as StatutCongeType] ?? '-',
       },
     ],
     []
@@ -267,15 +263,14 @@ const Conges: React.FC = () => {
       {showForm && (
         <div className="col-span-12">
           <Form
-            title={
-              editing ? 'Modifier la demande' : 'Soumettre une demande de congé'
-            }
+            title={editing ? 'Modifier la demande' : 'Soumettre une demande de congé'}
             fields={formFields}
-            initialData={
-              (editing || { dateDebut: '', dateFin: '', motif: '' }) as Record<string, unknown>
-            }
+            initialData={(editing || VIDE) as unknown as Record<string, unknown>}
             onSubmit={handleFormSubmit}
-            onCancel={handleFormCancel}
+            onCancel={() => {
+              setShowForm(false);
+              setEditing(null);
+            }}
             submitText={editing ? 'Mettre à jour' : 'Soumettre'}
             loading={submitting}
           />
@@ -297,43 +292,29 @@ const Conges: React.FC = () => {
           loading={loading}
           title="Liste des demandes"
           onEdit={handleEdit}
-          onDelete={handleDelete}
+          canEdit={enAttente}
+          onDelete={(item) => setConfirm({ open: true, item })}
+          canDelete={enAttente}
           customActions={(item) =>
-            item.statut === 'EN_ATTENTE' ? (
-              <span className="inline-flex items-center gap-1">
-                <select
-                  value={item.statut ?? 'EN_ATTENTE'}
-                  disabled={changingId === item.id}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) =>
-                    handleChangeStatut(item, e.target.value as StatutCongeType)
-                  }
-                  className="border border-gray-300 rounded-md px-2 py-1 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 mr-2"
-                  title="Changer le statut"
-                >
-                  {STATUT_CONGE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+            enAttente(item) ? (
+              <span className="inline-flex items-center gap-2 ml-2">
                 <button
                   type="button"
-                  onClick={() => handleChangeStatut(item, 'APPROUVE')}
+                  onClick={() => handleDecision(item, 'approuver')}
                   disabled={changingId === item.id}
-                  className="inline-flex items-center gap-1 text-xs text-green-600 hover:text-green-500 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-xs text-green-700 hover:text-green-600 disabled:opacity-50"
                   title="Approuver"
                 >
-                  <Check className="w-4 h-4" />
+                  <Check className="w-4 h-4" /> Approuver
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleChangeStatut(item, 'REFUSE')}
+                  onClick={() => handleDecision(item, 'refuser')}
                   disabled={changingId === item.id}
                   className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-500 disabled:opacity-50"
                   title="Refuser"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" /> Refuser
                 </button>
               </span>
             ) : null

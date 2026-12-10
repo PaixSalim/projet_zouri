@@ -13,6 +13,7 @@ import type {
   InventaireDTO,
 } from '../types/inventaire';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface InventaireFormData {
   entrepotId: number;
   dateInventaire: string;
@@ -39,7 +40,7 @@ const Inventaires: React.FC = () => {
       setInventaires(data || []);
     } catch (error) {
       console.error('Erreur chargement inventaires:', error);
-      toast.error('Impossible de charger les inventaires');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les inventaires'));
       setInventaires([]);
     } finally {
       setLoading(false);
@@ -82,7 +83,7 @@ const Inventaires: React.FC = () => {
       await loadInventaires();
     } catch (error) {
       console.error('Erreur suppression inventaire:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -91,10 +92,6 @@ const Inventaires: React.FC = () => {
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
       const entrepotId = Number(data.entrepotId ?? 0);
-      const dateInventaire =
-        typeof data.dateInventaire === 'string' && data.dateInventaire
-          ? `${data.dateInventaire}:00`
-          : undefined;
 
       if (!entrepotId) {
         toast.error('Sélectionnez un entrepôt');
@@ -103,11 +100,9 @@ const Inventaires: React.FC = () => {
 
       try {
         setSubmitting(true);
-        const request: InventaireCreateRequest = {
-          dateInventaire: dateInventaire ?? new Date().toISOString().slice(0, 19),
-          entrepotDTO: { id: entrepotId },
-          lignes: [],
-        };
+        // La date est posée par le backend ; les lignes sont générées
+        // à partir du stock de l'entrepôt.
+        const request: InventaireCreateRequest = { entrepotId };
         await inventaireService.create(request);
         toast.success('Inventaire créé');
 
@@ -115,7 +110,7 @@ const Inventaires: React.FC = () => {
         await loadInventaires();
       } catch (error) {
         console.error('Erreur création inventaire:', error);
-        toast.error('Erreur lors de la création');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la création'));
       } finally {
         setSubmitting(false);
       }
@@ -158,27 +153,13 @@ const Inventaires: React.FC = () => {
           </select>
         ),
       },
-      {
-        name: 'dateInventaire',
-        label: 'Date de l’inventaire',
-        type: 'custom',
-        required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value : ''}
-            onChange={(e) => props.onChange(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          />
-        ),
-      },
     ],
     [entrepots, loadingEntrepots]
   );
 
   const columns: Column<InventaireDTO>[] = useMemo(
     () => [
-      { key: 'id', title: 'ID', width: '70px' },
+      { key: 'reference', title: 'Référence', width: '160px', render: (v: unknown) => String(v ?? '-') },
       {
         key: 'dateInventaire',
         title: 'Date',
@@ -190,13 +171,19 @@ const Inventaires: React.FC = () => {
         title: 'Entrepôt',
         width: '250px',
         render: (_: unknown, item: InventaireDTO) =>
-          item.entrepotDTO?.nomEntrepot ?? '-',
+          item.entrepotNom ?? '-',
       },
       {
         key: 'lignes',
         title: 'Lignes',
         width: '120px',
-        render: (_: unknown, item: InventaireDTO) => item.lignes?.length ?? 0,
+        render: (_: unknown, item: InventaireDTO) => item.nombreLignes ?? item.lignes?.length ?? 0,
+      },
+      {
+        key: 'statut',
+        title: 'Statut',
+        width: '120px',
+        render: (_: unknown, item: InventaireDTO) => item.statutLabel ?? item.statut ?? '-',
       },
     ],
     []
@@ -223,7 +210,7 @@ const Inventaires: React.FC = () => {
           <Form
             title="Ajouter un inventaire"
             fields={formFields}
-            initialData={{ entrepotId: 0, dateInventaire: '' }}
+            initialData={{ entrepotId: 0 }}
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}
             submitText="Créer"
@@ -246,7 +233,9 @@ const Inventaires: React.FC = () => {
           columns={columns}
           loading={loading}
           title="Liste des inventaires"
+          // Supprimable tant qu'il n'a pas été démarré (ou s'il est annulé)
           onDelete={handleDelete}
+          canDelete={(i) => i.statut === 'BROUILLON' || i.statut === 'ANNULE'}
           searchable={true}
           searchPlaceholder="Rechercher par entrepôt..."
           emptyMessage="Aucun inventaire trouvé"

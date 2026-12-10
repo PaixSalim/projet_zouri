@@ -8,6 +8,7 @@ import factureService from '../services/factureService';
 import venteService from '../services/venteService';
 import {
   ETAT_FACTURE_LABELS,
+  ETAT_FACTURE_MANUELS,
   ETAT_FACTURE_OPTIONS,
   type EtatFactureType,
   type FactureCreateRequest,
@@ -16,10 +17,11 @@ import {
 } from '../types/vente';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface FactureFormData {
   id?: number;
   venteId: number;
-  dateFacture: string;
+  dateEcheance: string;
   montantTTC: string;
 }
 
@@ -52,7 +54,7 @@ const Factures: React.FC = () => {
       setFactures(data || []);
     } catch (error) {
       console.error('Erreur chargement factures:', error);
-      toast.error('Impossible de charger les factures');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les factures'));
       setFactures([]);
     } finally {
       setLoading(false);
@@ -104,11 +106,8 @@ const Factures: React.FC = () => {
     setEditing({
       id: facture.id,
       venteId: facture.vente?.id ?? 0,
-      dateFacture: facture.dateFacture ?? '',
-      montantTTC:
-        facture.montantTTC ?? facture.montantTTC === 0
-          ? '0'
-          : '',
+      dateEcheance: '',
+      montantTTC: facture.montantTTC != null ? String(facture.montantTTC) : '',
     });
     setShowForm(true);
   }, [toast]);
@@ -127,7 +126,7 @@ const Factures: React.FC = () => {
       await loadFactures();
     } catch (error) {
       console.error('Erreur suppression facture:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -145,7 +144,7 @@ const Factures: React.FC = () => {
         await loadFactures();
       } catch (error) {
         console.error('Erreur changement d’état:', error);
-        toast.error('Erreur lors du changement d’état');
+        toast.error(getApiErrorMessage(error, 'Erreur lors du changement d’état'));
       } finally {
         setChangingStatutId(null);
       }
@@ -155,17 +154,19 @@ const Factures: React.FC = () => {
 
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
-      const montantTTC = Number(data.montantTTC ?? 0);
-      const dateFacture =
-        typeof data.dateFacture === 'string' && data.dateFacture
-          ? `${data.dateFacture}:00`
-          : new Date().toISOString().slice(0, 19);
+      const montantBrut = data.montantTTC;
+      const montantTTC =
+        montantBrut === '' || montantBrut == null ? undefined : Number(montantBrut);
+      const dateEcheance =
+        typeof data.dateEcheance === 'string' && data.dateEcheance
+          ? data.dateEcheance
+          : undefined;
 
       try {
         setSubmitting(true);
         if (editing?.id) {
           await factureService.update(editing.id, {
-            dateFacture,
+            dateEcheance,
             montantTTC,
           });
           toast.success('Facture mise à jour');
@@ -176,8 +177,8 @@ const Factures: React.FC = () => {
             return;
           }
           const request: FactureCreateRequest = {
-            vente: { id: venteId },
-            dateFacture,
+            venteId,
+            dateEcheance,
             montantTTC,
           };
           await factureService.create(request);
@@ -188,7 +189,7 @@ const Factures: React.FC = () => {
         await loadFactures();
       } catch (error) {
         console.error('Erreur enregistrement facture:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
@@ -240,14 +241,14 @@ const Factures: React.FC = () => {
         placeholder: '0',
       },
       {
-        name: 'dateFacture',
-        label: 'Date de facturation',
+        name: 'dateEcheance',
+        label: "Date d'échéance",
         type: 'custom',
         required: false,
         render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
           <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value.slice(0, 16) : ''}
+            type="date"
+            value={typeof props.value === 'string' ? props.value.slice(0, 10) : ''}
             onChange={(e) => props.onChange(e.target.value)}
             className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
           />
@@ -320,7 +321,7 @@ const Factures: React.FC = () => {
             title={editing ? 'Modifier la facture' : 'Créer une facture'}
             fields={formFields}
             initialData={
-              (editing || { venteId: 0, montantTTC: '', dateFacture: '' }) as Record<string, unknown>
+              (editing || { venteId: 0, montantTTC: '', dateEcheance: '' }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}
@@ -357,7 +358,11 @@ const Factures: React.FC = () => {
               className="border border-gray-300 rounded-md px-2 py-1 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 mr-2"
               title="Changer l'état"
             >
-              {ETAT_FACTURE_OPTIONS.map((opt) => (
+              {ETAT_FACTURE_OPTIONS.filter(
+                (opt) =>
+                  opt.value === (item.etat ?? 'BROUILLON') ||
+                  ETAT_FACTURE_MANUELS.includes(opt.value)
+              ).map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>

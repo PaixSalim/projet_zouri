@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Undo2 } from 'lucide-react';
+import { CheckCircle, Plus, Undo2 } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext.tsx';
 import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import paiementFournisseurService from '../services/paiementFournisseurService';
 import factureFournisseurService from '../../achats/services/factureFournisseurService';
+import type { FactureFournisseurDTO } from '../../achats/types/achat';
 import {
   MODE_PAIEMENT_LABELS,
   MODE_PAIEMENT_OPTIONS,
@@ -13,22 +14,33 @@ import {
   type PaiementFournisseurCreateRequest,
   type PaiementFournisseurDTO,
 } from '../types/finance';
-import type { FactureFournisseurDTO } from '../../achats/types/achat';
 import type { FormField } from '../../../components/Form';
+
+import { getApiErrorMessage } from '../../../utils/apiError';
 
 interface PaiementFournisseurFormData {
   id?: number;
   factureId: number;
   montant: string;
-  datePaiement: string;
   modePaiement: ModePaiementType;
+  referenceBancaire: string;
 }
 
-const usdCurrency = (value: unknown): string =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'XOF',
-  }).format(Number(value) || 0);
+const VIDE: PaiementFournisseurFormData = {
+  factureId: 0,
+  montant: '',
+  modePaiement: 'ESPECES',
+  referenceBancaire: '',
+};
+
+const fcfa = (v: unknown): string =>
+  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' }).format(Number(v) || 0);
+
+/** Seul un paiement en attente se modifie, se supprime, se valide ou se rejette. */
+const enAttente = (p: PaiementFournisseurDTO): boolean => p.statut === 'EN_ATTENTE';
+
+// Le backend n'accepte un paiement que sur une facture approuvée non soldée.
+const FACTURE_PAYABLE = ['APPROUVEE', 'PARTIELLEMENT_PAYEE', 'EN_RETARD'];
 
 const PaiementsFournisseurs: React.FC = () => {
   const toast = useToast();
@@ -36,27 +48,24 @@ const PaiementsFournisseurs: React.FC = () => {
   const [paiements, setPaiements] = useState<PaiementFournisseurDTO[]>([]);
   const [factures, setFactures] = useState<FactureFournisseurDTO[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadingFactures, setLoadingFactures] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<PaiementFournisseurFormData | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirm, setConfirm] = useState<{
-    open: boolean;
-    item: PaiementFournisseurDTO | null;
-  }>({ open: false, item: null });
-  const [annulerConfirm, setAnnulerConfirm] = useState<{
-    open: boolean;
-    item: PaiementFournisseurDTO | null;
-  }>({ open: false, item: null });
+  const [confirm, setConfirm] = useState<{ open: boolean; item: PaiementFournisseurDTO | null }>({
+    open: false,
+    item: null,
+  });
+  const [rejetConfirm, setRejetConfirm] = useState<{ open: boolean; item: PaiementFournisseurDTO | null }>({
+    open: false,
+    item: null,
+  });
 
   const loadPaiements = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const data = await paiementFournisseurService.findAll();
-      setPaiements(data || []);
+      setPaiements((await paiementFournisseurService.findAll()) || []);
     } catch (error) {
-      console.error('Erreur chargement paiements fournisseurs:', error);
-      toast.error('Impossible de charger les paiements fournisseurs');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les paiements fournisseurs'));
       setPaiements([]);
     } finally {
       setLoading(false);
@@ -64,15 +73,10 @@ const PaiementsFournisseurs: React.FC = () => {
   }, [toast]);
 
   const loadFactures = useCallback(async (): Promise<void> => {
-    setLoadingFactures(true);
     try {
-      const data = await factureFournisseurService.findAll();
-      setFactures(data || []);
-    } catch (error) {
-      console.error('Erreur chargement factures fournisseurs:', error);
+      setFactures((await factureFournisseurService.findAll()) || []);
+    } catch {
       setFactures([]);
-    } finally {
-      setLoadingFactures(false);
     }
   }, []);
 
@@ -81,221 +85,165 @@ const PaiementsFournisseurs: React.FC = () => {
     loadFactures();
   }, [loadPaiements, loadFactures]);
 
-  const handleCreate = useCallback((): void => {
-    setEditing(null);
+  const recharger = useCallback(async () => {
+    await Promise.all([loadPaiements(), loadFactures()]);
+  }, [loadFactures, loadPaiements]);
+
+  const handleEdit = useCallback((p: PaiementFournisseurDTO): void => {
+    setEditing({
+      id: p.id,
+      factureId: p.factureFournisseurId ?? 0,
+      montant: p.montant != null ? String(p.montant) : '',
+      modePaiement: p.modePaiement ?? 'ESPECES',
+      referenceBancaire: p.referenceBancaire ?? '',
+    });
     setShowForm(true);
   }, []);
 
-  const handleEdit = useCallback(
-    (paiement: PaiementFournisseurDTO): void => {
-      setEditing({
-        id: paiement.id,
-        factureId: paiement.factureFournisseur?.id ?? 0,
-        montant:
-          paiement.montant !== undefined && paiement.montant !== null
-            ? String(paiement.montant)
-            : '',
-        datePaiement: paiement.datePaiement ?? '',
-        modePaiement: paiement.modePaiement ?? 'ESPECES',
-      });
-      setShowForm(true);
-    },
-    []
-  );
-
-  const handleDelete = useCallback((paiement: PaiementFournisseurDTO): void => {
-    setConfirm({ open: true, item: paiement });
-  }, []);
-
   const handleConfirmDelete = useCallback(async (): Promise<void> => {
-    if (!confirm.item?.id) {
-      return;
-    }
+    if (!confirm.item?.id) return;
     try {
       await paiementFournisseurService.delete(confirm.item.id);
       toast.success('Paiement fournisseur supprimé');
-      await loadPaiements();
+      await recharger();
     } catch (error) {
-      console.error('Erreur suppression paiement fournisseur:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
-  }, [confirm.item, loadPaiements, toast]);
+  }, [confirm.item, recharger, toast]);
 
-  const handleAnnuler = useCallback(
-    (paiement: PaiementFournisseurDTO): void => {
-      setAnnulerConfirm({ open: true, item: paiement });
+  const handleValider = useCallback(
+    async (p: PaiementFournisseurDTO): Promise<void> => {
+      try {
+        await paiementFournisseurService.valider(p.id);
+        toast.success('Paiement validé : facture et trésorerie mises à jour');
+        await recharger();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la validation'));
+      }
     },
-    []
+    [recharger, toast]
   );
 
-  const handleConfirmAnnuler = useCallback(async (): Promise<void> => {
-    if (!annulerConfirm.item?.id) {
-      return;
-    }
+  const handleConfirmRejet = useCallback(async (): Promise<void> => {
+    if (!rejetConfirm.item?.id) return;
     try {
-      await paiementFournisseurService.annuler(annulerConfirm.item.id);
-      toast.success('Paiement annulé (écriture de trésorerie inversée)');
-      await loadPaiements();
+      await paiementFournisseurService.annuler(rejetConfirm.item.id);
+      toast.success('Paiement rejeté');
+      await recharger();
     } catch (error) {
-      console.error('Erreur annulation paiement fournisseur:', error);
-      toast.error('Erreur lors de l’annulation');
+      toast.error(getApiErrorMessage(error, 'Erreur lors du rejet'));
     } finally {
-      setAnnulerConfirm({ open: false, item: null });
+      setRejetConfirm({ open: false, item: null });
     }
-  }, [annulerConfirm.item, loadPaiements, toast]);
+  }, [recharger, rejetConfirm.item, toast]);
 
   const handleFormSubmit = useCallback(
     async (data: Record<string, unknown>): Promise<void> => {
-      const montant = Number(data.montant ?? 0);
-      const datePaiement =
-        typeof data.datePaiement === 'string' && data.datePaiement
-          ? `${data.datePaiement}:00`
-          : new Date().toISOString().slice(0, 19);
-      const modePaiement =
-        (data.modePaiement as ModePaiementType) ||
-        editing?.modePaiement ||
-        'ESPECES';
-
+      const factureId = Number(data.factureId ?? editing?.factureId ?? 0);
+      if (!factureId) {
+        toast.error('Sélectionnez une facture fournisseur');
+        return;
+      }
+      const facture = factures.find((f) => f.id === factureId);
+      const saisi = Number(data.montant ?? 0);
+      // Montant vide : on règle le solde restant de la facture.
+      const montant = saisi > 0 ? saisi : Number(facture?.montantRestant ?? 0);
+      if (!(montant > 0)) {
+        toast.error('Le montant doit être supérieur à 0');
+        return;
+      }
+      const request: PaiementFournisseurCreateRequest = {
+        factureFournisseurId: factureId,
+        montant,
+        modePaiement: (data.modePaiement as ModePaiementType) || 'ESPECES',
+        referenceBancaire: String(data.referenceBancaire ?? '').trim() || undefined,
+      };
       try {
         setSubmitting(true);
         if (editing?.id) {
-          await paiementFournisseurService.update(editing.id, {
-            datePaiement,
-            montant,
-            modePaiement,
-          });
+          await paiementFournisseurService.update(editing.id, request);
           toast.success('Paiement fournisseur mis à jour');
         } else {
-          const factureId = Number(data.factureId ?? 0);
-          if (!factureId) {
-            toast.error('Sélectionnez une facture fournisseur');
-            return;
-          }
-          const request: PaiementFournisseurCreateRequest = {
-            factureFournisseur: { id: factureId },
-            datePaiement,
-            montant,
-            modePaiement,
-          };
           await paiementFournisseurService.create(request);
-          toast.success('Paiement enregistré (trésorerie mise à jour)');
+          toast.success('Paiement enregistré : validez-le pour régler la facture');
         }
         setShowForm(false);
         setEditing(null);
-        await loadPaiements();
+        await recharger();
       } catch (error) {
-        console.error('Erreur enregistrement paiement fournisseur:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [editing, loadPaiements, toast]
+    [editing?.factureId, editing?.id, factures, recharger, toast]
   );
 
-  const handleFormCancel = useCallback((): void => {
-    setShowForm(false);
-    setEditing(null);
-  }, []);
-
-  const formFields: FormField[] = useMemo(
-    () => [
+  const formFields: FormField[] = useMemo(() => {
+    const choix = factures.filter(
+      (f) => FACTURE_PAYABLE.includes(f.statut ?? '') || f.id === editing?.factureId
+    );
+    return [
       {
         name: 'factureId',
         label: 'Facture fournisseur',
-        type: 'custom',
+        type: 'select',
         required: true,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <select
-            value={typeof props.value === 'number' ? props.value : 0}
-            disabled={loadingFactures || !!editing?.id}
-            onChange={(e) =>
-              props.onChange(e.target.value ? Number(e.target.value) : 0)
-            }
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          >
-            <option value={0}>
-              {loadingFactures
-                ? 'Chargement...'
-                : factures.length === 0
-                  ? 'Aucune facture fournisseur'
-                  : '-- Sélectionner une facture --'}
-            </option>
-            {factures.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.numeroFacture ?? `#${f.id}`}
-              </option>
-            ))}
-          </select>
-        ),
+        disabled: !!editing?.id,
+        options: [
+          {
+            value: 0,
+            label: choix.length === 0 ? 'Aucune facture approuvée à payer' : '-- Sélectionner une facture --',
+          },
+          ...choix.map((f) => ({
+            value: f.id,
+            label: `${f.numeroFacture ?? `#${f.id}`} · ${f.nomFournisseur ?? ''} · reste ${fcfa(f.montantRestant)}`,
+          })),
+        ],
       },
       {
         name: 'montant',
-        label: 'Montant',
+        label: 'Montant (vide = solde de la facture)',
         type: 'number',
         required: false,
-        placeholder: '0',
+        placeholder: 'Ex : 100000',
       },
       {
         name: 'modePaiement',
         label: 'Mode de paiement',
         type: 'select',
-        required: false,
-        options: MODE_PAIEMENT_OPTIONS.map((opt) => ({
-          value: opt.value,
-          label: opt.label,
-        })),
+        required: true,
+        options: MODE_PAIEMENT_OPTIONS,
       },
       {
-        name: 'datePaiement',
-        label: 'Date de paiement',
-        type: 'custom',
+        name: 'referenceBancaire',
+        label: 'Référence (chèque, virement…)',
+        type: 'text',
         required: false,
-        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
-          <input
-            type="datetime-local"
-            value={typeof props.value === 'string' ? props.value.slice(0, 16) : ''}
-            onChange={(e) => props.onChange(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
-          />
-        ),
       },
-    ],
-    [editing?.id, factures, loadingFactures]
-  );
+    ];
+  }, [editing?.factureId, editing?.id, factures]);
 
   const columns: Column<PaiementFournisseurDTO>[] = useMemo(
     () => [
-      { key: 'id', title: 'ID', width: '60px' },
-      {
-        key: 'datePaiement',
-        title: 'Date',
-        width: '160px',
-        type: 'datetime',
-      },
-      {
-        key: 'factureFournisseur',
-        title: 'Facture',
-        width: '190px',
-        render: (_: unknown, item: PaiementFournisseurDTO) =>
-          item.factureFournisseur?.numFacture ?? '-',
-      },
+      { key: 'reference', title: 'Référence', width: '160px', render: (v: unknown) => String(v ?? '-') },
+      { key: 'datePaiement', title: 'Date', width: '150px', type: 'datetime' },
+      { key: 'numFactureFournisseur', title: 'Facture', width: '150px', render: (v: unknown) => String(v ?? '-') },
+      { key: 'nomFournisseur', title: 'Fournisseur', render: (v: unknown) => String(v ?? '-') },
       {
         key: 'modePaiement',
         title: 'Mode',
-        width: '170px',
-        render: (value: unknown) => {
-          const mode = value as ModePaiementType;
-          return MODE_PAIEMENT_LABELS[mode] ?? String(value ?? '-');
-        },
+        width: '150px',
+        render: (v: unknown) => MODE_PAIEMENT_LABELS[v as ModePaiementType] ?? String(v ?? '-'),
       },
+      { key: 'montant', title: 'Montant', width: '130px', render: (v: unknown) => fcfa(v) },
       {
-        key: 'montant',
-        title: 'Montant',
-        width: '140px',
-        render: (value: unknown) => usdCurrency(value),
+        key: 'statut',
+        title: 'Statut',
+        width: '110px',
+        render: (_: unknown, p: PaiementFournisseurDTO) => p.statutLabel ?? p.statut ?? '-',
       },
     ],
     []
@@ -305,12 +253,13 @@ const PaiementsFournisseurs: React.FC = () => {
     <div className="grid grid-cols-12 gap-6">
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
-          <h2 className="text-lg font-medium truncate mr-5">
-            Paiements fournisseurs
-          </h2>
+          <h2 className="text-lg font-medium truncate mr-5">Paiements fournisseurs</h2>
           <button
             type="button"
-            onClick={handleCreate}
+            onClick={() => {
+              setEditing(null);
+              setShowForm(true);
+            }}
             className="button text-white bg-theme-1 shadow-md hover:bg-theme-2 ml-auto inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
@@ -322,17 +271,14 @@ const PaiementsFournisseurs: React.FC = () => {
       {showForm && (
         <div className="col-span-12">
           <Form
-            title={
-              editing
-                ? 'Modifier le paiement fournisseur'
-                : 'Enregistrer un paiement fournisseur'
-            }
+            title={editing ? 'Modifier le paiement' : 'Nouveau paiement fournisseur'}
             fields={formFields}
-            initialData={
-              (editing || { factureId: 0, montant: '', modePaiement: 'ESPECES', datePaiement: '' }) as Record<string, unknown>
-            }
+            initialData={(editing || VIDE) as unknown as Record<string, unknown>}
             onSubmit={handleFormSubmit}
-            onCancel={handleFormCancel}
+            onCancel={() => {
+              setShowForm(false);
+              setEditing(null);
+            }}
             submitText={editing ? 'Mettre à jour' : 'Enregistrer'}
             loading={submitting}
           />
@@ -341,18 +287,18 @@ const PaiementsFournisseurs: React.FC = () => {
 
       <ConfirmDialog
         isOpen={confirm.open}
-        title="Supprimer le paiement fournisseur"
-        message="Êtes-vous sûr de vouloir supprimer ce paiement ? Cette action est irréversible."
+        title="Supprimer le paiement"
+        message={`Supprimer le paiement « ${confirm.item?.reference ?? ''} » ?`}
         onConfirm={handleConfirmDelete}
         onCancel={() => setConfirm({ open: false, item: null })}
       />
 
       <ConfirmDialog
-        isOpen={annulerConfirm.open}
-        title="Annuler le paiement fournisseur"
-        message="L'annulation crée une écriture inverse dans le journal de trésorerie et supprime le paiement. Continuer ?"
-        onConfirm={handleConfirmAnnuler}
-        onCancel={() => setAnnulerConfirm({ open: false, item: null })}
+        isOpen={rejetConfirm.open}
+        title="Rejeter le paiement"
+        message={`Rejeter le paiement « ${rejetConfirm.item?.reference ?? ''} » ? Il ne réglera pas la facture.`}
+        onConfirm={handleConfirmRejet}
+        onCancel={() => setRejetConfirm({ open: false, item: null })}
       />
 
       <div className="col-span-12">
@@ -362,21 +308,34 @@ const PaiementsFournisseurs: React.FC = () => {
           loading={loading}
           title="Liste des paiements fournisseurs"
           onEdit={handleEdit}
-          onDelete={handleDelete}
-          customActions={(item) => (
-            <button
-              type="button"
-              onClick={() => handleAnnuler(item)}
-              className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-500 mr-2"
-              title="Annuler le paiement fournisseur"
-            >
-              <Undo2 className="w-4 h-4" />
-              Annuler
-            </button>
-          )}
+          canEdit={enAttente}
+          onDelete={(item) => setConfirm({ open: true, item })}
+          canDelete={enAttente}
+          customActions={(item) =>
+            enAttente(item) ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleValider(item)}
+                  className="inline-flex items-center gap-1 text-xs text-green-700 hover:text-green-600 mr-2"
+                  title="Valider le paiement"
+                >
+                  <CheckCircle className="w-4 h-4" /> Valider
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRejetConfirm({ open: true, item })}
+                  className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-500 mr-2"
+                  title="Rejeter le paiement"
+                >
+                  <Undo2 className="w-4 h-4" />
+                </button>
+              </>
+            ) : null
+          }
           searchable={true}
-          searchPlaceholder="Rechercher un paiement fournisseur..."
-          emptyMessage="Aucun paiement fournisseur trouvé"
+          searchPlaceholder="Rechercher un paiement..."
+          emptyMessage="Aucun paiement trouvé"
           pagination={true}
           pageSize={15}
         />

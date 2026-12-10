@@ -26,10 +26,15 @@ export const retourFournisseurService = {
     id: number,
     data: RetourFournisseurUpdateRequest
   ): Promise<RetourFournisseurDTO> {
-    return apiService.patch<RetourFournisseurDTO>(
+    return apiService.put<RetourFournisseurDTO>(
       `${ENDPOINT}/${id}`,
       data
     );
+  },
+
+  /** Actions métier : BROUILLON → CONFIRME → EXPEDIE → ACCEPTE */
+  async action(id: number, action: 'confirmer' | 'expedier' | 'accepter'): Promise<RetourFournisseurDTO> {
+    return apiService.post<RetourFournisseurDTO>(`${ENDPOINT}/${id}/${action}`, {});
   },
 
   async delete(id: number): Promise<void> {

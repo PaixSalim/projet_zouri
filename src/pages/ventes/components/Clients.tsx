@@ -14,6 +14,7 @@ import {
 } from '../types/vente';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface ClientFormData {
   id?: number;
   nomClient: string;
@@ -43,7 +44,7 @@ const Clients: React.FC = () => {
       setClients(data || []);
     } catch (error) {
       console.error('Erreur chargement clients:', error);
-      toast.error('Impossible de charger les clients');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les clients'));
       setClients([]);
     } finally {
       setLoading(false);
@@ -85,7 +86,7 @@ const Clients: React.FC = () => {
       await loadClients();
     } catch (error) {
       console.error('Erreur suppression client:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -132,7 +133,7 @@ const Clients: React.FC = () => {
         await loadClients();
       } catch (error) {
         console.error('Erreur enregistrement client:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }

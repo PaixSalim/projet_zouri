@@ -17,7 +17,7 @@ export const remiseService = {
   },
 
   async update(id: number, data: RemiseRequest): Promise<RemiseDTO> {
-    return apiService.patch<RemiseDTO>(`${ENDPOINT}/${id}`, data);
+    return apiService.put<RemiseDTO>(`${ENDPOINT}/${id}`, data);
   },
 
   async delete(id: number): Promise<void> {

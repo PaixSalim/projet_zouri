@@ -8,7 +8,7 @@ import {
   categorieCreateSchema,
   categorieUpdateSchema,
 } from '../schemas/categorieSchema';
-import { useCasa } from '../../../contexts/CasaContext';
+import { useCasa } from '../../../hooks/useCasa.ts';
 import { z } from 'zod';
 import type { FormField } from '../../../components/Form';
 import { useAuth } from '../../../contexts/AuthContext.tsx';
@@ -39,9 +39,15 @@ export const useCategories = ({ casaId: propCasaId }: UseCategoriesProps = {}) =
     try {
       setLoading(true);
 
-      const data = isSuperAdmin
-        ? await categorieService.findAllCategorie()
-        : await categorieService.findAll();
+      let data: CategorieDTO[];
+
+      if (contextCasaId == null) {
+        data = [];
+      } else if (isSuperAdmin) {
+        data = await categorieService.findByCasa(contextCasaId);
+      } else {
+        data = await categorieService.findAll();
+      }
 
       setCategories(data || []);
     } catch (error) {
@@ -54,11 +60,11 @@ export const useCategories = ({ casaId: propCasaId }: UseCategoriesProps = {}) =
     } finally {
       setLoading(false);
     }
-  }, [toast, isSuperAdmin]);
+  }, [contextCasaId, toast, isSuperAdmin]);
 
   useEffect(() => {
-    loadCategories();
-  }, [loadCategories, contextCasaId, propCasaId]);
+    void loadCategories();
+  }, [contextCasaId, propCasaId, loadCategories]);
 
   const validateForm = useCallback((data: CategorieFormData, isUpdate: boolean): boolean => {
     try {
@@ -84,10 +90,15 @@ export const useCategories = ({ casaId: propCasaId }: UseCategoriesProps = {}) =
   }, []);
 
   const handleCreate = useCallback(() => {
+    if (contextCasaId == null) {
+      toast.warning('Sélectionnez une entreprise avant de créer une catégorie');
+      return;
+    }
+
     setEditingCategorie(null);
     setShowForm(true);
     setErrors({});
-  }, []);
+  }, [contextCasaId, toast]);
 
   const handleEdit = useCallback((categorie: CategorieDTO) => {
     setEditingCategorie({

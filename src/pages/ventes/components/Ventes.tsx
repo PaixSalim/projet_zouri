@@ -8,6 +8,9 @@ import NoCasaWarning from '../../../components/NoCasaWarning.tsx';
 import { useCasa } from '../../../contexts/CasaContext.tsx';
 import venteService from '../services/venteService';
 import clientService from '../services/clientService';
+import { produitService } from '../../stocks/services/produitService';
+import LignesProduitsEditor from '../../../components/LignesProduitsEditor.tsx';
+import type { ProduitDTO } from '../../stocks/types/produit';
 import {
   STATUT_VENTE_LABELS,
   STATUT_VENTE_OPTIONS,
@@ -19,11 +22,18 @@ import {
 } from '../types/vente';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface VenteFormData {
   id?: number;
   clientId: number;
   dateVente: string;
   detailVente: string;
+  lignes?: LigneForm[];
+}
+
+interface LigneForm {
+  produitId: number;
+  quantite: number;
 }
 
 const usdCurrency = (value: unknown): string =>
@@ -38,6 +48,7 @@ const Ventes: React.FC = () => {
 
   const [ventes, setVentes] = useState<VenteDTO[]>([]);
   const [clients, setClients] = useState<ClientDTO[]>([]);
+  const [produits, setProduits] = useState<ProduitDTO[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingClients, setLoadingClients] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -60,7 +71,7 @@ const Ventes: React.FC = () => {
       setVentes(data || []);
     } catch (error) {
       console.error('Erreur chargement ventes:', error);
-      toast.error('Impossible de charger les ventes');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les ventes'));
       setVentes([]);
     } finally {
       setLoading(false);
@@ -83,6 +94,10 @@ const Ventes: React.FC = () => {
   useEffect(() => {
     loadVentes();
     loadClients();
+    produitService
+      .findAllProduits()
+      .then((data) => setProduits(data || []))
+      .catch(() => setProduits([]));
   }, [loadVentes, loadClients]);
 
   const handleCreate = useCallback((): void => {
@@ -99,7 +114,7 @@ const Ventes: React.FC = () => {
     }
     setEditing({
       id: vente.id,
-      clientId: vente.client?.id ?? 0,
+      clientId: vente.clientId ?? vente.client?.id ?? 0,
       dateVente: vente.dateVente ?? '',
       detailVente: vente.detailVente ?? '',
     });
@@ -120,7 +135,7 @@ const Ventes: React.FC = () => {
       await loadVentes();
     } catch (error) {
       console.error('Erreur suppression vente:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -140,7 +155,7 @@ const Ventes: React.FC = () => {
       await loadVentes();
     } catch (error) {
       console.error('Erreur annulation vente:', error);
-      toast.error('Erreur lors de l’annulation');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de l’annulation'));
     } finally {
       setAnnulerConfirm({ open: false, item: null });
     }
@@ -158,7 +173,7 @@ const Ventes: React.FC = () => {
         await loadVentes();
       } catch (error) {
         console.error('Erreur changement de statut:', error);
-        toast.error('Erreur lors du changement de statut');
+        toast.error(getApiErrorMessage(error, 'Erreur lors du changement de statut'));
       } finally {
         setChangingStatutId(null);
       }
@@ -199,11 +214,25 @@ const Ventes: React.FC = () => {
             );
             return;
           }
+          const lignes = ((data.lignes as LigneForm[] | undefined) ?? [])
+            .filter((l) => l.produitId && l.quantite > 0)
+            .map((l) => {
+              const p = produits.find((x) => x.id === l.produitId);
+              return {
+                produitId: l.produitId,
+                quantite: l.quantite,
+                prixUnitVente: Number(p?.prixHt ?? 0),
+                tauxTva: Number(p?.tauxTva ?? 0),
+              };
+            });
+          if (lignes.length === 0) {
+            toast.error('Ajoutez au moins un produit à la vente');
+            return;
+          }
           const request: VenteCreateRequest = {
-            client: { id: clientId },
-            dateVente,
+            clientId,
             detailVente,
-            casa: { id: casaId },
+            lignes,
           };
           await venteService.create(request);
           toast.success('Vente créée (en cours)');
@@ -213,12 +242,12 @@ const Ventes: React.FC = () => {
         await loadVentes();
       } catch (error) {
         console.error('Erreur enregistrement vente:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }
     },
-    [casaId, editing, loadVentes, toast]
+    [casaId, editing, loadVentes, produits, toast]
   );
 
   const handleFormCancel = useCallback((): void => {
@@ -278,8 +307,26 @@ const Ventes: React.FC = () => {
         required: false,
         placeholder: 'Détails / remarques sur la vente',
       },
+      ...(editing?.id
+        ? []
+        : [
+            {
+              name: 'lignes',
+              label: 'Produits vendus',
+              type: 'custom',
+              required: true,
+              fullWidth: true,
+              render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
+                <LignesProduitsEditor
+                  produits={produits}
+                  value={props.value}
+                  onChange={props.onChange}
+                />
+              ),
+            } as FormField,
+          ]),
     ],
-    [clients, editing?.id, loadingClients]
+    [clients, editing?.id, loadingClients, produits]
   );
 
   const columns: Column<VenteDTO>[] = useMemo(
@@ -302,7 +349,7 @@ const Ventes: React.FC = () => {
         title: 'Client',
         width: '190px',
         render: (_: unknown, item: VenteDTO) =>
-          item.client?.nomClient ?? '-',
+          item.nomClient ?? item.client?.nomClient ?? '-',
       },
       {
         key: 'statutVente',
@@ -354,7 +401,12 @@ const Ventes: React.FC = () => {
             title={editing ? 'Modifier la vente' : 'Ajouter une vente'}
             fields={formFields}
             initialData={
-              (editing || { clientId: 0, dateVente: '', detailVente: '' }) as Record<string, unknown>
+              (editing || {
+                clientId: 0,
+                dateVente: '',
+                detailVente: '',
+                lignes: [{ produitId: 0, quantite: 1 }],
+              }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}

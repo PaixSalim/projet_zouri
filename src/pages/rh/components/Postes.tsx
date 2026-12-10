@@ -8,6 +8,7 @@ import posteService from '../services/posteService';
 import type { PosteDTO, PosteRequest } from '../types/rh';
 import type { FormField } from '../../../components/Form';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 interface PosteFormData {
   id?: number;
   designationPoste: string;
@@ -41,7 +42,7 @@ const Postes: React.FC = () => {
       setPostes(data || []);
     } catch (error) {
       console.error('Erreur chargement postes:', error);
-      toast.error('Impossible de charger les postes');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les postes'));
       setPostes([]);
     } finally {
       setLoading(false);
@@ -87,7 +88,7 @@ const Postes: React.FC = () => {
       await loadPostes();
     } catch (error) {
       console.error('Erreur suppression poste:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     } finally {
       setConfirm({ open: false, item: null });
     }
@@ -141,7 +142,7 @@ const Postes: React.FC = () => {
         await loadPostes();
       } catch (error) {
         console.error('Erreur enregistrement poste:', error);
-        toast.error('Erreur lors de l’enregistrement');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de l’enregistrement'));
       } finally {
         setSubmitting(false);
       }

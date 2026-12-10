@@ -51,7 +51,7 @@ import { ProduitDTO, ProduitCreateRequest, ProduitUpdateRequest } from '../types
         );
       }
       if (categorieId) {
-        filtered = filtered.filter((p) => p.categorieDTO?.id === categorieId);
+        filtered = filtered.filter((p) => (p.categorieId ?? p.categorieDTO?.id) === categorieId);
       }
 
       return listToPage<ProduitDTO>(filtered, page, size);

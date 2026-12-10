@@ -19,6 +19,7 @@ import {
 } from '../types/abonnement';
 import type { CasaDTO } from '../../tenants/types/casa';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 const statutBadge = (statut: StatutAbonnementType | undefined): string => {
   switch (statut) {
     case 'ESSAI':
@@ -82,7 +83,7 @@ const Abonnements: React.FC = () => {
       setSubscriptions(data?.content || []);
     } catch (error) {
       console.error('Erreur chargement abonnements:', error);
-      toast.error('Impossible de charger les abonnements');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les abonnements'));
       setSubscriptions([]);
     } finally {
       setLoading(false);
@@ -116,7 +117,7 @@ const Abonnements: React.FC = () => {
         setDetailOpen(true);
       } catch (error) {
         console.error('Erreur chargement détails:', error);
-        toast.error('Impossible de charger les détails');
+        toast.error(getApiErrorMessage(error, 'Impossible de charger les détails'));
       } finally {
         setLoadingDetail(false);
       }
@@ -150,7 +151,7 @@ const Abonnements: React.FC = () => {
       await loadSubscriptions();
     } catch (error) {
       console.error('Erreur souscription:', error);
-      toast.error('Erreur lors de la souscription (abonnement déjà actif ?)');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la souscription (abonnement déjà actif ?)'));
     } finally {
       setSubscribing(false);
     }
@@ -185,7 +186,7 @@ const Abonnements: React.FC = () => {
       }
     } catch (error) {
       console.error('Erreur changement plan:', error);
-      toast.error('Erreur lors du changement de plan');
+      toast.error(getApiErrorMessage(error, 'Erreur lors du changement de plan'));
     }
   }, [appliquerImmediatement, changePlanFor, detail?.id, loadSubscriptions, nouveauCycle, nouveauPlanId, toast]);
 
@@ -197,7 +198,7 @@ const Abonnements: React.FC = () => {
         await loadSubscriptions();
       } catch (error) {
         console.error('Erreur renouvellement auto:', error);
-        toast.error('Erreur lors de la mise à jour');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la mise à jour'));
       }
     },
     [loadSubscriptions, toast]
@@ -211,7 +212,7 @@ const Abonnements: React.FC = () => {
         await loadSubscriptions();
       } catch (error) {
         console.error('Erreur réactivation:', error);
-        toast.error('Erreur lors de la réactivation');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la réactivation'));
       }
     },
     [loadSubscriptions, toast]
@@ -234,7 +235,7 @@ const Abonnements: React.FC = () => {
       await loadSubscriptions();
     } catch (error) {
       console.error('Erreur motif action:', error);
-      toast.error("Erreur lors de l'opération");
+      toast.error(getApiErrorMessage(error, "Erreur lors de l'opération"));
     }
   }, [loadSubscriptions, motifConfirm.action, motifConfirm.item, motifConfirm.motif, toast]);
 

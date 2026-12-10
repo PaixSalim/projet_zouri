@@ -17,7 +17,7 @@ export const posteService = {
   },
 
   async update(id: number, data: PosteRequest): Promise<PosteDTO> {
-    return apiService.patch<PosteDTO>(`${ENDPOINT}/${id}`, data);
+    return apiService.put<PosteDTO>(`${ENDPOINT}/${id}`, data); // backend : PUT
   },
 
   async delete(id: number): Promise<void> {

@@ -21,7 +21,12 @@ export const avoirService = {
   },
 
   async update(id: number, data: AvoirUpdateRequest): Promise<AvoirDTO> {
-    return apiService.patch<AvoirDTO>(`${ENDPOINT}/${id}`, data);
+    return apiService.put<AvoirDTO>(`${ENDPOINT}/${id}`, data);
+  },
+
+  /** Émet l'avoir (BROUILLON → EMIS) : il n'est alors plus modifiable. */
+  async emettre(id: number): Promise<AvoirDTO> {
+    return apiService.post<AvoirDTO>(`${ENDPOINT}/${id}/emettre`, {});
   },
 
   async delete(id: number): Promise<void> {

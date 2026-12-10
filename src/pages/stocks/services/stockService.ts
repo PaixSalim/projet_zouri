@@ -13,6 +13,7 @@ import type {
 import type { Page } from '../../tenants/types/api';
 
 import type { StockDTO, TypeMvstock } from '../types/stock';
+import type { MouvementStockDTO } from '../types/mouvement';
 
 const ENTREPOT_ENDPOINT = '/entrepots';
 const LOCATION_ENDPOINT = '/locations';
@@ -145,10 +146,10 @@ const stockService = {
     page: number = 0,
     size: number = 20
   ): Promise<Page<StockDTO>> {
-    const list = await apiService.getList<StockDTO>(
-      STOCK_ENDPOINT
+    return apiService.get<Page<StockDTO>>(
+      STOCK_ENDPOINT,
+      { page, size }
     );
-    return listToPage<StockDTO>(list, page, size);
   },
 
   async getStockById(
@@ -164,18 +165,15 @@ const stockService = {
     quantite: number,
     typeMvstock: TypeMvstock,
     locationId?: number
-  ): Promise<StockDTO> {
-    const params = new URLSearchParams({
-      produitId: String(produitId),
-      quantite: String(quantite),
-      typeMvstock,
-    });
-    if (locationId != null) {
-      params.set('locationId', String(locationId));
-    }
-    return apiService.post<StockDTO>(
-      `${STOCK_ENDPOINT}/entree?${params.toString()}`,
-      null
+  ): Promise<MouvementStockDTO> {
+    return apiService.post<MouvementStockDTO>(
+      `${STOCK_ENDPOINT}/entree`,
+      {
+        produitId,
+        quantite,
+        typeMvt: typeMvstock,
+        locationDestinationId: locationId,
+      }
     );
   },
 
@@ -184,19 +182,47 @@ const stockService = {
     quantite: number,
     typeMvstock: TypeMvstock,
     locationId?: number
-  ): Promise<StockDTO> {
-    const params = new URLSearchParams({
-      produitId: String(produitId),
-      quantite: String(quantite),
-      typeMvstock,
-    });
-    if (locationId != null) {
-      params.set('locationId', String(locationId));
-    }
-    return apiService.post<StockDTO>(
-      `${STOCK_ENDPOINT}/sortie?${params.toString()}`,
-      null
+  ): Promise<MouvementStockDTO> {
+    return apiService.post<MouvementStockDTO>(
+      `${STOCK_ENDPOINT}/sortie`,
+      {
+        produitId,
+        quantite,
+        typeMvt: typeMvstock,
+        locationSourceId: locationId,
+      }
     );
+  },
+
+  async transfertStock(
+    produitId: number,
+    quantite: number,
+    locationSourceId: number,
+    locationDestinationId: number
+  ): Promise<MouvementStockDTO> {
+    return apiService.post<MouvementStockDTO>(
+      `${STOCK_ENDPOINT}/transfert`,
+      {
+        produitId,
+        quantite,
+        locationSourceId,
+        locationDestinationId,
+      }
+    );
+  },
+
+  async getByProduit(produitId: number): Promise<StockDTO[]> {
+    return apiService.getList<StockDTO>(
+      `${STOCK_ENDPOINT}/produit/${produitId}`
+    );
+  },
+
+  async getAlertes(): Promise<StockDTO[]> {
+    return apiService.getList<StockDTO>(`${STOCK_ENDPOINT}/alertes`);
+  },
+
+  async getRuptures(): Promise<StockDTO[]> {
+    return apiService.getList<StockDTO>(`${STOCK_ENDPOINT}/ruptures`);
   },
 };
 
