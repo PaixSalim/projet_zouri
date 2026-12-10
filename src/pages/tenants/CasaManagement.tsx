@@ -28,6 +28,8 @@ import {
     Filter,
     Image as ImageIcon,
     Palette,
+    PauseCircle,
+    PlayCircle,
     Calendar,
     Globe2,
     Hash,
@@ -100,6 +102,9 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
         handleDelete,
         handleConfirmDelete,
         handleChangePlan,
+        handleSuspend,
+        handleReactivate,
+        safeIsSuperAdmin,
         handleProvisionByAdmin,
         handleSelfRegistration,
         handleUploadLogo,
@@ -1223,6 +1228,50 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                                 <BarChart3 className="w-4 h-4 mr-2" />
                                                 Changer de plan
                                             </button>
+
+                                            {/* Suspension : bloque l'accès aux données des utilisateurs de l'entreprise */}
+                                            {safeIsSuperAdmin() && casa.statutAbonnement === 'SUSPENDU' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        toggleActionMenu(null);
+                                                        try {
+                                                            await handleReactivate(casa);
+                                                            toast.success(`${casa.intituleCasa} est réactivée.`);
+                                                        } catch (err) {
+                                                            toast.error(getApiErrorMessage(err, 'Réactivation impossible'));
+                                                        }
+                                                    }}
+                                                    className="w-full flex items-center px-4 py-2 text-sm text-green-700 hover:bg-green-50"
+                                                >
+                                                    <PlayCircle className="w-4 h-4 mr-2" />
+                                                    Réactiver
+                                                </button>
+                                            )}
+                                            {safeIsSuperAdmin() && casa.statutAbonnement && casa.statutAbonnement !== 'SUSPENDU'
+                                                && ['ESSAI', 'ACTIF', 'EN_RETARD'].includes(casa.statutAbonnement) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        toggleActionMenu(null);
+                                                        const motif = window.prompt(
+                                                            `Suspendre ${casa.intituleCasa} ? Ses utilisateurs n'auront plus accès aux données.\n\nMotif (facultatif) :`,
+                                                            ''
+                                                        );
+                                                        if (motif === null) return; // annulé
+                                                        try {
+                                                            await handleSuspend(casa, motif.trim() || undefined);
+                                                            toast.success(`${casa.intituleCasa} est suspendue.`);
+                                                        } catch (err) {
+                                                            toast.error(getApiErrorMessage(err, 'Suspension impossible'));
+                                                        }
+                                                    }}
+                                                    className="w-full flex items-center px-4 py-2 text-sm text-orange-600 hover:bg-orange-50"
+                                                >
+                                                    <PauseCircle className="w-4 h-4 mr-2" />
+                                                    Suspendre
+                                                </button>
+                                            )}
                                                         </div>
                                                     )}
                                                 </div>

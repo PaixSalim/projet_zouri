@@ -40,6 +40,16 @@ interface UseCasaManagementProps {
     onAbonnementChange?: (casa: Casa) => void;
 }
 
+// Statut d'abonnement (backend) → clé de CASA_STATUSES (badge de la liste)
+const STATUT_ABONNEMENT_VERS_CASA: Record<string, string> = {
+    ESSAI: 'ESSAI',
+    ACTIF: 'ACTIVE',
+    EN_RETARD: 'ACTIVE',
+    SUSPENDU: 'SUSPENDU',
+    EXPIRE: 'EXPIRE',
+    ANNULE: 'ANNULE',
+};
+
 export const useCasaManagement = ({
     hasPermission,
     isSuperAdmin,
@@ -120,9 +130,29 @@ export const useCasaManagement = ({
                 const response = await tenantService.getAll(currentPage, size);
 
                 // Normaliser et filtrer les casas (éviter les valeurs null)
-                const normalizedCasas = (response.content || [])
+                let normalizedCasas = (response.content || [])
                     .map(normalizeCasa)
                     .filter(Boolean) as Casa[];
+
+                // Statut et plan viennent de l'abonnement (non inclus dans CasaDTO)
+                if (safeIsSuperAdmin()) {
+                    try {
+                        const resumes = await tenantService.getResumeAbonnements();
+                        const parCasa = new Map(resumes.map((r) => [r.casaId, r]));
+                        normalizedCasas = normalizedCasas.map((c) => {
+                            const r = c.id ? parCasa.get(c.id) : undefined;
+                            if (!r) return c;
+                            return {
+                                ...c,
+                                statutAbonnement: r.statut ?? undefined,
+                                status: STATUT_ABONNEMENT_VERS_CASA[r.statut ?? ''] ?? c.status,
+                                plan: r.plan ?? c.plan,
+                            };
+                        });
+                    } catch {
+                        // Liste affichée sans statut plutôt que pas de liste du tout
+                    }
+                }
 
                 setCasas(normalizedCasas);
                 setTotalElements(response.totalElements || 0);
@@ -141,7 +171,7 @@ export const useCasaManagement = ({
                 setLoading(false);
             }
         },
-        [canRead, page, size]
+        [canRead, page, size, safeIsSuperAdmin]
     );
 
     const loadStats = useCallback(async () => {
@@ -418,12 +448,7 @@ export const useCasaManagement = ({
 
             const updated = await tenantService.changePlan(casa.id, newPlan);
 
-            const normalized = normalizeCasa(updated);
-            if (normalized) {
-                setCasas((previous) =>
-                    previous.map((item) => (item.id === normalized.id ? normalized : item))
-                );
-            }
+            await loadCasas(); // recharge statut et plan d'abonnement
             loadStats();
             return updated;
         } catch (err) {
@@ -557,6 +582,47 @@ export const useCasaManagement = ({
         clearCasa();
     }, [clearCasa]);
 
+    // --- Suspension / réactivation d'une organisation (superadmin) ---
+    const handleSuspend = async (casa: Casa, motif?: string) => {
+        if (!casa.id) return;
+        try {
+            setSaving(true);
+            setError('');
+            await tenantService.suspend(casa.id, motif);
+            await loadCasas();
+            loadStats();
+        } catch (err) {
+            setError(
+                (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+                (err as Error).message ||
+                "Impossible de suspendre l'entreprise."
+            );
+            throw err;
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleReactivate = async (casa: Casa) => {
+        if (!casa.id) return;
+        try {
+            setSaving(true);
+            setError('');
+            await tenantService.reactivate(casa.id);
+            await loadCasas();
+            loadStats();
+        } catch (err) {
+            setError(
+                (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+                (err as Error).message ||
+                "Impossible de réactiver l'entreprise."
+            );
+            throw err;
+        } finally {
+            setSaving(false);
+        }
+    };
+
     return {
         // --- États ---
         casas,
@@ -610,6 +676,8 @@ export const useCasaManagement = ({
         handleDelete,
         handleConfirmDelete,
         handleChangePlan,
+        handleSuspend,
+        handleReactivate,
         handleProvisionByAdmin,
         handleSelfRegistration,
         handleUploadLogo,

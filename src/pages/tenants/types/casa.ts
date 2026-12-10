@@ -36,6 +36,8 @@ export interface CasaDTO {
     rccm?: string;
     idNat?: string;
     plan?: TypePlan;
+    /** Statut du dernier abonnement (ESSAI, ACTIF, SUSPENDU…), fourni au superadmin. */
+    statutAbonnement?: string;
     config?: CasaConfig;
     abonnementActif?: Abonnement;
     lastActiviteAt?: string;

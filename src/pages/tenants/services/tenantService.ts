@@ -104,6 +104,11 @@ export const tenantService = {
         return apiService.post<CasaDTO>(`${CASA_ENDPOINT}/${id}/reactivate`, null);
     },
 
+    // Statut et plan du dernier abonnement de chaque organisation (superadmin)
+    getResumeAbonnements: (): Promise<{ casaId: number; statut: string | null; plan: TypePlan | null }[]> => {
+        return apiService.get(`${CASA_ENDPOINT}/abonnements`);
+    },
+
     // Les modules d'une organisation viennent de son plan (modulesInclus) :
     // pour en changer, on change de plan (changePlan).
 
