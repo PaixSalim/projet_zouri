@@ -104,19 +104,8 @@ export const tenantService = {
         return apiService.post<CasaDTO>(`${CASA_ENDPOINT}/${id}/reactivate`, null);
     },
 
-    // Activer / désactiver un module
-    activateModule: (id: number, moduleName: string): Promise<CasaDTO> => {
-        return apiService.post<CasaDTO>(
-            `${CASA_ENDPOINT}/${id}/modules/${moduleName}/activate`,
-            null
-        );
-    },
-    deactivateModule: (id: number, moduleName: string): Promise<CasaDTO> => {
-        return apiService.post<CasaDTO>(
-            `${CASA_ENDPOINT}/${id}/modules/${moduleName}/deactivate`,
-            null
-        );
-    },
+    // Les modules d'une organisation viennent de son plan (modulesInclus) :
+    // pour en changer, on change de plan (changePlan).
 
     // Upload un logo
     uploadLogo: (id: number, file: File): Promise<void> => {
