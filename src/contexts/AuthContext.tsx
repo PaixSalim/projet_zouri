@@ -330,10 +330,26 @@ export const AuthProvider: React.FC<
                         token
                     );
 
-                    const userData =
-                        await loadCurrentUser();
+                    // Serveur momentanément indisponible (redémarrage, réveil
+                    // de l'hébergeur : 502/503, réseau) : on réessaie au lieu de
+                    // déconnecter. Seul un refus d'authentification (401/403)
+                    // ou un échec persistant ferme la session.
+                    let userData: Awaited<ReturnType<typeof loadCurrentUser>> | undefined;
+                    for (let tentative = 1; ; tentative++) {
+                        try {
+                            userData = await loadCurrentUser();
+                            break;
+                        } catch (err) {
+                            const status = (err as { response?: { status?: number } })?.response?.status;
+                            const temporaire = status === undefined || status >= 500;
+                            if (!temporaire || tentative >= 10 || !mounted) {
+                                throw err;
+                            }
+                            await new Promise((r) => setTimeout(r, 3000));
+                        }
+                    }
 
-                    if (!mounted) {
+                    if (!mounted || !userData) {
                         return;
                     }
 
