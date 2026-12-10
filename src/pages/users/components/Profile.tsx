@@ -16,6 +16,7 @@ import { useToast } from '../../../contexts/ToastContext.tsx';
 import { useAuth } from '../../../contexts/AuthContext.tsx';
 import userService from '../services/userService';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 function PasswordField({
   label,
   value,
@@ -86,7 +87,7 @@ const Profile: React.FC = () => {
         toast.success('Profil mis à jour avec succès');
       } catch (error) {
         console.error('Erreur mise à jour profil:', error);
-        toast.error('Erreur lors de la mise à jour du profil');
+        toast.error(getApiErrorMessage(error, 'Erreur lors de la mise à jour du profil'));
       } finally {
         setSavingInfo(false);
       }
@@ -115,7 +116,7 @@ const Profile: React.FC = () => {
       toast.success('Code de réinitialisation généré');
     } catch (error) {
       console.error('Erreur demande code:', error);
-      toast.error('Erreur lors de la génération du code');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la génération du code'));
     } finally {
       setRequestingCode(false);
     }
@@ -144,7 +145,7 @@ const Profile: React.FC = () => {
       setCodeSent(false);
     } catch (error) {
       console.error('Erreur reset mot de passe:', error);
-      toast.error('Code invalide ou expiré');
+      toast.error(getApiErrorMessage(error, 'Code invalide ou expiré'));
     } finally {
       setResetting(false);
     }

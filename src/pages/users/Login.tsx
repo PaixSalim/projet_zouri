@@ -200,12 +200,12 @@ const Login = (): React.ReactElement => {
                     </label>
                   </div>
 
-                  <a
-                    href="#"
+                  <Link
+                    to="/auth/reset-password"
                     className="hover:underline"
                   >
                     Mot de passe oublié ?
-                  </a>
+                  </Link>
                 </div>
 
                 {/* Bouton connexion */}

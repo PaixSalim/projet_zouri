@@ -65,7 +65,7 @@ export const casaSchema = z.object({
         .max(60, "L'ID National ne doit pas dépasser 60 caractères")
         .optional()
         .or(z.literal('')),
-    plan: z.enum(['FREE', 'STARTER', 'PRO', 'ENTERPRISE'] as const, { error: "Le plan doit être l'un des suivants : FREE, STARTER, PRO, ENTERPRISE" }).optional(),
+    plan: z.enum(['TRIAL', 'STARTER', 'STANDARD', 'PREMIUM', 'ENTREPRISE'] as const, { error: "Le plan doit être l'un des suivants : TRIAL, STARTER, STANDARD, PREMIUM, ENTREPRISE" }).optional(),
     config: casaConfigSchema.optional(),
 });
 

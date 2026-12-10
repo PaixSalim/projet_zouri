@@ -12,6 +12,7 @@ import type { InvitationDTO } from '../types/invitation';
 import type { RoleDTO } from '../types/user';
 import type { CasaDTO } from '../../tenants/types/casa';
 
+import { getApiErrorMessage } from '../../../utils/apiError';
 const Invitations: React.FC = () => {
   const toast = useToast();
   const { casaId } = useCasa();
@@ -39,7 +40,7 @@ const Invitations: React.FC = () => {
       setInvitations(filtered);
     } catch (error) {
       console.error('Erreur chargement invitations:', error);
-      toast.error('Impossible de charger les invitations');
+      toast.error(getApiErrorMessage(error, 'Impossible de charger les invitations'));
       setInvitations([]);
     } finally {
       setLoading(false);
@@ -100,7 +101,7 @@ const Invitations: React.FC = () => {
       await loadInvitations();
     } catch (error) {
       console.error('Erreur création invitation:', error);
-      toast.error("Erreur lors de la création de l'invitation");
+      toast.error(getApiErrorMessage(error, "Erreur lors de la création de l'invitation"));
     } finally {
       setCreating(false);
     }
@@ -115,7 +116,7 @@ const Invitations: React.FC = () => {
       await loadInvitations();
     } catch (error) {
       console.error('Erreur suppression invitation:', error);
-      toast.error('Erreur lors de la suppression');
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la suppression'));
     }
   }, [confirmDelete, loadInvitations, toast]);
 

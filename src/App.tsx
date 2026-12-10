@@ -19,6 +19,8 @@ import MainLayout from './layouts/MainLayout.tsx';
 
 // Pages
 import Login from './pages/users/Login.tsx';
+import SetupPassword from './pages/users/SetupPassword.tsx';
+import ResetPassword from './pages/users/ResetPassword.tsx';
 import Dashboard from './pages/Dashboard.tsx';
 import ModulePlaceholder from './pages/ModulePlaceholder.tsx';
 
@@ -48,9 +50,9 @@ import Conges from './pages/rh/components/Conges.tsx';
 import Presences from './pages/rh/components/Presences.tsx';
 import FichesPaie from './pages/rh/components/FichesPaie.tsx';
 import Produits from './pages/stocks/components/Produits.tsx';
-import Categories from './pages/stocks/components/Categories.tsx';
+import CategoriesPage from './pages/stocks/components/Categories.tsx';
 import Entrepots from './pages/stocks/components/Entrepots.tsx';
-import Stocks from './pages/stocks/components/Stocks.tsx';
+import StocksPage from './pages/stocks/components/Stocks.tsx';
 import MouvementsStock from './pages/stocks/components/MouvementsStock.tsx';
 import SeuilsAlerte from './pages/stocks/components/SeuilsAlerte.tsx';
 import Inventaires from './pages/stocks/components/Inventaires.tsx';
@@ -113,6 +115,18 @@ function App(): React.ReactElement {
                 <Route
                   path="/login"
                   element={<Login />}
+                />
+
+                {/* Activation du compte administrateur (lien reçu par e-mail) */}
+                <Route
+                  path="/auth/setup-password"
+                  element={<SetupPassword />}
+                />
+
+                {/* Mot de passe oublié (lien du code reçu par e-mail) */}
+                <Route
+                  path="/auth/reset-password"
+                  element={<ResetPassword />}
                 />
 
                 {/* ==================================================
@@ -239,7 +253,7 @@ function App(): React.ReactElement {
                       <ProtectedRoute
                         requiredPermission="CATEGORIE_READ"
                       >
-                        <Categories />
+                        <CategoriesPage />
                       </ProtectedRoute>
                     }
                   />
@@ -261,7 +275,7 @@ function App(): React.ReactElement {
                       <ProtectedRoute
                         requiredPermission="STOCK_READ"
                       >
-                        <Stocks />
+                        <StocksPage />
                       </ProtectedRoute>
                     }
                   />

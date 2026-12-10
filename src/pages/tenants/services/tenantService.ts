@@ -62,26 +62,28 @@ export const tenantService = {
     },
 
     /*
-     * Provisioning / auto-inscription : le backend n'expose pas de route
-     * dédiée. On crée l'organisation via POST /casa ; l'administrateur est
-     * ensuite créé depuis la page Utilisateurs.
+     * Provisioning par le superadmin : crée l'entreprise, son abonnement et son
+     * administrateur (qui reçoit un e-mail d'activation pour choisir son mot de passe).
      */
     provisionByAdmin: (request: TenantProvisioningRequest, typePlan: TypePlan): Promise<CasaDTO> => {
-        return apiService.post<CasaDTO>(CASA_ENDPOINT, {
-            intituleCasa: request.intituleCasa,
-            mailCasa: request.mailCasa || undefined,
-            telCasa: request.telCasa || undefined,
-            adresseCasa: request.adresseCasa || undefined,
-            plan: typePlan === 'FREE' ? undefined : typePlan,
-        });
+        return apiService.post<CasaDTO>(
+            `${CASA_ENDPOINT}/admin/tenants?typePlan=${encodeURIComponent(typePlan)}`,
+            {
+                ...request,
+                mailCasa: request.mailCasa || undefined,
+                telCasa: request.telCasa || undefined,
+                adresseCasa: request.adresseCasa || undefined,
+            },
+        );
     },
 
+    // Auto-inscription : entreprise + administrateur avec son propre mot de passe.
     selfRegister: (request: SelfRegistrationRequest, typePlan: TypePlan): Promise<CasaDTO> => {
-        return apiService.post<CasaDTO>(CASA_ENDPOINT, {
-            intituleCasa: request.intituleCasa,
+        return apiService.post<CasaDTO>(`${CASA_ENDPOINT}/tenants/self-registration`, {
+            ...request,
             telCasa: request.telCasa || undefined,
             adresseCasa: request.adresseCasa || undefined,
-            plan: typePlan === 'FREE' ? undefined : typePlan,
+            typePlan,
         });
     },
 

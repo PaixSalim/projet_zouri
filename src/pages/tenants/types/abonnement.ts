@@ -1,7 +1,8 @@
 
 export type CycleFacturation = 'MENSUEL' | 'TRIMESTRIEL' | 'SEMESTRIEL' | 'ANNUEL';
 export type StatutAbonnement = 'ESSAI' | 'ACTIF' | 'EN_RETARD' | 'SUSPENDU' | 'ANNULE' | 'EXPIRE';
-export type TypePlan = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+// Identique à l'enum backend com.yo.dev.casa.modules.abonnement...TypePlan
+export type TypePlan = 'TRIAL' | 'STARTER' | 'STANDARD' | 'PREMIUM' | 'ENTREPRISE';
 
 export interface Plan {
     id: number;

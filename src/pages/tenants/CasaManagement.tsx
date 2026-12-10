@@ -1,5 +1,7 @@
 // components/CasaManagement.tsx
 import React, { useState, useRef, useEffect } from 'react';
+import { useToast } from '../../contexts/ToastContext.tsx';
+import { getApiErrorMessage } from '../../utils/apiError';
 import {
     Home,
     Globe,
@@ -50,6 +52,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
     isSuperAdmin,
     handleGererUsers,
 }) => {
+    const toast = useToast();
     const {
         // États
         casas,
@@ -130,7 +133,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
         mailCasa: '',
         telCasa: '',
         adresseCasa: '',
-        typePlan: 'FREE' as const,
+        typePlan: 'TRIAL' as const,
     });
     const [selfRegistrationForm, setSelfRegistrationForm] = useState({
         intituleCasa: '',
@@ -382,6 +385,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                 e.preventDefault();
                                 try {
                                     await handleProvisionByAdmin(provisionForm, provisionForm.typePlan as any);
+                                    toast.success(`Entreprise créée. Un e-mail d'activation a été envoyé à ${provisionForm.adminEmail}.`);
                                     setShowProvisionModal(false);
                                     setProvisionForm({
                                         intituleCasa: '',
@@ -391,10 +395,11 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                         mailCasa: '',
                                         telCasa: '',
                                         adresseCasa: '',
-                                        typePlan: 'FREE',
+                                        typePlan: 'TRIAL',
                                     });
                                 } catch (err) {
                                     console.error('Erreur provisioning:', err);
+                                    toast.error(getApiErrorMessage(err, "Création de l'entreprise impossible"));
                                 }
                             }}
                             className="space-y-4"
@@ -593,7 +598,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                             onSubmit={async (e) => {
                                 e.preventDefault();
                                 try {
-                                    await handleSelfRegistration(selfRegistrationForm, 'FREE');
+                                    await handleSelfRegistration(selfRegistrationForm, 'TRIAL');
                                     setShowSelfRegistrationModal(false);
                                     setSelfRegistrationForm({
                                         intituleCasa: '',
@@ -606,6 +611,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                     });
                                 } catch (err) {
                                     console.error('Erreur self-registration:', err);
+                                    toast.error(getApiErrorMessage(err, "Inscription impossible"));
                                 }
                             }}
                             className="space-y-4"
@@ -1685,7 +1691,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                     <select
                                         id="plan"
                                         className="input w-full"
-                                        value={form.plan || 'FREE'}
+                                        value={form.plan || 'TRIAL'}
                                         onChange={handlePlanChange}
                                         disabled={editing}
                                         aria-required={!editing}
@@ -2213,6 +2219,7 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                         setError('');
                                     } catch (err) {
                                         console.error('Erreur changement de plan:', err);
+                                    toast.error(getApiErrorMessage(err, "Changement de plan impossible"));
                                     }
                                 }}
                                 className="button text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-60"
