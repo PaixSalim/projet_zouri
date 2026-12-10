@@ -16,6 +16,10 @@ interface TableProps<T> {
   showActions?: boolean;
   onEdit?: (item: T) => void;
   onDelete?: (item: T) => void;
+  /** Affiche « Modifier » seulement pour les lignes qui le permettent (état métier). */
+  canEdit?: (item: T) => boolean;
+  /** Affiche « Supprimer » seulement pour les lignes qui le permettent. */
+  canDelete?: (item: T) => boolean;
   onView?: (item: T) => void;
   customActions?: (item: T) => React.ReactNode;
   pagination?: boolean;
@@ -34,6 +38,8 @@ const Table = <T extends { id?: number | string }>({
   showActions = true,
   onEdit,
   onDelete,
+  canEdit,
+  canDelete,
   onView,
   customActions,
   pagination = false,
@@ -129,7 +135,8 @@ const Table = <T extends { id?: number | string }>({
         )}
       </div>
 
-      <div className="overflow-x-auto scrollbar-hidden">
+      {/* Colonne Actions figée à droite (sticky) : visible sans défilement. */}
+      <div className="overflow-x-auto">
         <table className="table table-report -mt-2">
           <thead>
             <tr>
@@ -143,7 +150,7 @@ const Table = <T extends { id?: number | string }>({
                 </th>
               ))}
               {showActions && (
-                <th className="text-center whitespace-nowrap text-slate-500 uppercase text-xs font-bold">
+                <th className="text-center whitespace-nowrap text-slate-500 uppercase text-xs font-bold w-px sticky right-0 z-10 bg-white shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]">
                   Actions
                 </th>
               )}
@@ -181,7 +188,10 @@ const Table = <T extends { id?: number | string }>({
                   ))}
 
                   {showActions && (
-                    <td className="table-report__action w-56">
+                    <td
+                      className="table-report__action w-px whitespace-nowrap right-0 z-10 bg-white shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]"
+                      style={{ position: 'sticky' }} // le thème force position: relative
+                    >
                       <div className="flex justify-center items-center">
                         {onView && (
                           <button
@@ -192,7 +202,7 @@ const Table = <T extends { id?: number | string }>({
                             <i data-feather="eye" className="w-4 h-4 mr-1" /> Voir
                           </button>
                         )}
-                        {onEdit && (
+                        {onEdit && (!canEdit || canEdit(item)) && (
                           <button
                             type="button"
                             onClick={() => onEdit(item)}
@@ -201,7 +211,7 @@ const Table = <T extends { id?: number | string }>({
                             <i data-feather="check-square" className="w-4 h-4 mr-1" /> Modifier
                           </button>
                         )}
-                        {onDelete && (
+                        {onDelete && (!canDelete || canDelete(item)) && (
                           <button
                             type="button"
                             onClick={() => onDelete(item)}

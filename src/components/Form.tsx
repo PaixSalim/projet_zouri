@@ -4,7 +4,7 @@
     name: string;
     label: string;
     type?: 'text' | 'number' | 'email' | 'password' | 'date' | 'file' | 'select' |
-    'textarea' | 'checkbox' | 'custom';
+    'textarea' | 'checkbox' | 'custom' | 'datetime-local';
     required?: boolean;
     placeholder?: string;
     accept?: string;
@@ -48,11 +48,16 @@
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [touched, setTouched] = useState<Record<string, boolean>>({});
 
+    // Les pages passent souvent initialData comme un objet littéral recréé à
+    // chaque rendu : ne réinitialiser que si son CONTENU change, sinon la saisie
+    // est effacée dès que la page se re-rend (envoi, erreur…).
+    const initialKey = JSON.stringify(initialData ?? {});
     useEffect(() => {
       setFormData(initialData);
       setErrors({});
       setTouched({});
-    }, [initialData]);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [initialKey]);
 
     const handleChange = (name: string, value: any) => {
       setFormData(prev => ({ ...prev, [name]: value }));
@@ -163,23 +168,20 @@
 
     return (
       <div className={`intro-y box p-5 mt-5 ${className}`}>
-        {title && <div className="flex items-center border-b border-slate-200/60 pb-5 mb-
-        5"><h3 className="text-lg font-medium text-slate-700 mr-auto">{title}</h3></div>}
+        {title && <div className="flex items-center border-b border-slate-200/60 pb-5 mb-5"><h3 className="text-lg font-medium text-slate-700 mr-auto">{title}</h3></div>}
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {fields.map(field => (
               <div key={field.name} className={field.fullWidth ? 'md:col-span-2' : ''}>
                 {field.type !== 'checkbox' && (
                   <label className="block text-sm font-medium text-slate-600 mb-2">
-                    {field.label} {field.required && <span className="text-theme-6 ml-
-                    1">*</span>}
+                    {field.label} {field.required && <span className="text-theme-6 ml-1">*</span>}
                   </label>
                 )}
                 {renderField(field)}
                 {field.type !== 'custom' && errors[field.name] && <p className="mt-1
                 text-sm text-theme-6">{errors[field.name]}</p>}
-                {field.helper && <p className="mt-1 text-sm text-slate-
-                400">{field.helper}</p>}
+                {field.helper && <p className="mt-1 text-sm text-slate-400">{field.helper}</p>}
                 {field.disabled && field.disabledHelpText && <p className="mt-1 text-xs
                 text-slate-400 italic">{field.disabledHelpText}</p>}
               </div>
@@ -188,13 +190,10 @@
           <div className="flex items-center justify-end space-x-4 mt-8 pt-6 border-t
           border-slate-200/60">
             {onCancel && <button type="button" onClick={onCancel} disabled={loading}
-            className="button border border-gray-300 text-gray-700 hover:bg-gray-
-            50">{cancelText}</button>}
-            <button type="submit" disabled={loading} className="button text-white bg-
-            theme-1 shadow-md hover:bg-theme-2">
+            className="button border border-gray-300 text-gray-700 hover:bg-gray-50">{cancelText}</button>}
+            <button type="submit" disabled={loading} className="button text-white bg-theme-1 shadow-md hover:bg-theme-2">
               {loading ? <div className="animate-spin rounded-full h-4 w-4 border-b-2
-              border-white mr-2"></div> : <><i data-feather="save" className="w-4 h-4 mr-
-              2"></i>{submitText}</>}
+              border-white mr-2"></div> : <><i data-feather="save" className="w-4 h-4 mr-2"></i>{submitText}</>}
             </button>
           </div>
         </form>

@@ -88,6 +88,144 @@ apiClient.interceptors.response.use(
  * SERVICE
  * ============================================================ */
 
+const dashboardEnCours = new Map<string, Promise<Record<string, unknown>>>();
+
+async function chargerDashboard(
+    casaId?: number | null
+): Promise<Record<string, unknown>> {
+    const params =
+            casaId != null ? { casaId } : undefined;
+
+        const [
+            clients,
+            fournisseurs,
+            produits,
+            employes,
+            utilisateurs,
+            ventes,
+            commandes,
+            alertes,
+        ] = await Promise.all([
+            apiService
+                .getList<unknown>('/clients', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/fournisseurs', params)
+                .catch(() => []),
+            casaId != null
+                ? apiService
+                      .getList<unknown>('/produits', params)
+                      .catch(() => [])
+                : Promise.resolve([]),
+            apiService
+                .getList<unknown>('/rh/employes', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/users/all', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/ventes', params)
+                .catch(() => []),
+            apiService
+                .getList<unknown>('/commandes-fournisseur', params)
+                .catch(() => []),
+            casaId != null
+                ? apiService
+                      .getList<unknown>('/stocks/alertes', params)
+                      .catch(() => [])
+                : Promise.resolve([]),
+        ]);
+
+        type VenteLike = {
+            id: number;
+            codeVente?: string;
+            dateVente?: string;
+            montantTotal?: number | null;
+            statutVente?: string;
+            statutLabel?: string;
+            nomClient?: string | null;
+            client?: { nomClient?: string } | null;
+        };
+
+        const ventesList = ventes as VenteLike[];
+        const now = new Date();
+
+        const caTotal = ventesList
+            .filter((v) => v.statutVente !== 'ANNULEE')
+            .reduce(
+                (sum, v) => sum + (v.montantTotal ?? 0),
+                0
+            );
+
+        const ventesMois = ventesList.filter((v) => {
+            if (!v.dateVente) {
+                return false;
+            }
+            const date = new Date(v.dateVente);
+            return (
+                date.getMonth() === now.getMonth() &&
+                date.getFullYear() === now.getFullYear()
+            );
+        });
+
+        const caMois = ventesMois
+            .filter((v) => v.statutVente !== 'ANNULEE')
+            .reduce(
+                (sum, v) => sum + (v.montantTotal ?? 0),
+                0
+            );
+
+        const dernieresVentes = ventesList
+            .slice()
+            .sort((a, b) => {
+                const da = a.dateVente
+                    ? new Date(a.dateVente).getTime()
+                    : 0;
+                const db = b.dateVente
+                    ? new Date(b.dateVente).getTime()
+                    : 0;
+                return db - da;
+            })
+            .slice(0, 10)
+            .map((v) => ({
+                id: v.id,
+                codeVente: v.codeVente ?? '',
+                dateVente: v.dateVente ?? '',
+                client: v.nomClient ?? v.client?.nomClient ?? null,
+                montantTotal: v.montantTotal ?? 0,
+                statut: v.statutVente ?? '',
+                statutLabel: v.statutLabel ?? '',
+            }));
+
+        const commandesEnAttente = (
+            commandes as Array<{ etatCom?: string }>
+        ).filter(
+            (c) =>
+                // Commandes pas encore entièrement livrées
+                ['BROUILLON', 'CONFIRME', 'ENVOYE', 'PARTIELLEMENT_RECU'].includes(
+                    c.etatCom ?? ''
+                )
+        ).length;
+
+        return {
+            clientsCount: clients.length,
+            fournisseursCount: fournisseurs.length,
+            produitsCount: produits.length,
+            employesCount: employes.length,
+            utilisateursCount: utilisateurs.length,
+            ventesCount: ventesList.length,
+
+            chiffreAffairesTotal: caTotal,
+            chiffreAffairesMois: caMois,
+            ventesMoisCount: ventesMois.length,
+
+            produitsEnAlerte: alertes.length,
+            commandesEnAttente,
+
+            dernieresVentes,
+        };
+}
+
 export const apiService = {
 
     // ---------------------------------------------------------
@@ -144,132 +282,18 @@ export const apiService = {
     async getDashboard(
         casaId?: number | null
     ): Promise<Record<string, unknown>> {
-        const params =
-            casaId != null ? { casaId } : undefined;
-
-        const [
-            clients,
-            fournisseurs,
-            produits,
-            employes,
-            utilisateurs,
-            ventes,
-            commandes,
-            alertes,
-        ] = await Promise.all([
-            apiService
-                .getList<unknown>('/clients', params)
-                .catch(() => []),
-            apiService
-                .getList<unknown>('/fournisseurs', params)
-                .catch(() => []),
-            casaId != null
-                ? apiService
-                      .getList<unknown>('/produits', params)
-                      .catch(() => [])
-                : Promise.resolve([]),
-            apiService
-                .getList<unknown>('/rh/employes', params)
-                .catch(() => []),
-            apiService
-                .getList<unknown>('/users/all', params)
-                .catch(() => []),
-            apiService
-                .getList<unknown>('/ventes', params)
-                .catch(() => []),
-            apiService
-                .getList<unknown>('/commandes-fournisseur', params)
-                .catch(() => []),
-            casaId != null
-                ? apiService
-                      .getList<unknown>('/stocks/alertes', params)
-                      .catch(() => [])
-                : Promise.resolve([]),
-        ]);
-
-        type VenteLike = {
-            id: number;
-            codeVente?: string;
-            dateVente?: string;
-            montantTotal?: number | null;
-            statutVente?: string;
-            client?: { nomClient?: string } | null;
-        };
-
-        const ventesList = ventes as VenteLike[];
-        const now = new Date();
-
-        const caTotal = ventesList
-            .filter((v) => v.statutVente !== 'ANNULEE')
-            .reduce(
-                (sum, v) => sum + (v.montantTotal ?? 0),
-                0
-            );
-
-        const ventesMois = ventesList.filter((v) => {
-            if (!v.dateVente) {
-                return false;
-            }
-            const date = new Date(v.dateVente);
-            return (
-                date.getMonth() === now.getMonth() &&
-                date.getFullYear() === now.getFullYear()
-            );
-        });
-
-        const caMois = ventesMois
-            .filter((v) => v.statutVente !== 'ANNULEE')
-            .reduce(
-                (sum, v) => sum + (v.montantTotal ?? 0),
-                0
-            );
-
-        const dernieresVentes = ventesList
-            .slice()
-            .sort((a, b) => {
-                const da = a.dateVente
-                    ? new Date(a.dateVente).getTime()
-                    : 0;
-                const db = b.dateVente
-                    ? new Date(b.dateVente).getTime()
-                    : 0;
-                return db - da;
-            })
-            .slice(0, 10)
-            .map((v) => ({
-                id: v.id,
-                codeVente: v.codeVente ?? '',
-                dateVente: v.dateVente ?? '',
-                client: v.client?.nomClient ?? null,
-                montantTotal: v.montantTotal ?? 0,
-                statut: v.statutVente ?? '',
-            }));
-
-        const commandesEnAttente = (
-            commandes as Array<{ etatCom?: string }>
-        ).filter(
-            (c) =>
-                c.etatCom === 'BROUILLON' ||
-                c.etatCom === 'CONFIRME'
-        ).length;
-
-        return {
-            clientsCount: clients.length,
-            fournisseursCount: fournisseurs.length,
-            produitsCount: produits.length,
-            employesCount: employes.length,
-            utilisateursCount: utilisateurs.length,
-            ventesCount: ventesList.length,
-
-            chiffreAffairesTotal: caTotal,
-            chiffreAffairesMois: caMois,
-            ventesMoisCount: ventesMois.length,
-
-            produitsEnAlerte: alertes.length,
-            commandesEnAttente,
-
-            dernieresVentes,
-        };
+        // Un seul chargement à la fois par entreprise : évite les doubles
+        // appels (StrictMode, synchronisation du casaId au démarrage…).
+        const key = String(casaId ?? 'all');
+        const enCours = dashboardEnCours.get(key);
+        if (enCours) {
+            return enCours;
+        }
+        const promesse = chargerDashboard(casaId).finally(() =>
+            dashboardEnCours.delete(key)
+        );
+        dashboardEnCours.set(key, promesse);
+        return promesse;
     },
 
     // ---------------------------------------------------------

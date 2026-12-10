@@ -14,6 +14,7 @@ interface VenteDashboard {
   client?: string | null;
   montantTotal: number | string | null;
   statut: string;
+  statutLabel?: string;
 }
 
 interface DashboardData {
@@ -116,6 +117,16 @@ const formatCurrency = (
   }).format(numericValue);
 };
 
+// Libellés de StatutVente (le backend ne renvoie pas toujours statutLabel).
+const STATUT_VENTE_LABELS: Record<string, string> = {
+  BROUILLON: 'Brouillon',
+  EN_COURS: 'En cours',
+  CONFIRMEE: 'Confirmée',
+  LIVREE: 'Livrée',
+  FACTUREE: 'Facturée',
+  ANNULEE: 'Annulée',
+};
+
 const Dashboard: React.FC = () => {
   const { user, isSuperAdmin } = useAuth();
   const { entrepriseActuelle, entreprises } = useEntreprise();
@@ -176,6 +187,8 @@ const Dashboard: React.FC = () => {
   const badgeClass = (statut: string): string => {
     switch (statut) {
       case 'PAYEE':
+      case 'FACTUREE':
+      case 'LIVREE':
         return 'text-success';
 
       case 'ANNULEE':
@@ -510,7 +523,7 @@ const Dashboard: React.FC = () => {
                             v.statut
                           )}`}
                         >
-                          {v.statut}
+                          {v.statutLabel || STATUT_VENTE_LABELS[v.statut] || v.statut}
                         </span>
                       </td>
                     </tr>

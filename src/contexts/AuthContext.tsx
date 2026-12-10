@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 
 import apiService from '../services/apiService';
+import { useCasa as useCasaContext } from './CasaContext';
 import {
     clearTenantScope,
     setTenantScope,
@@ -189,9 +190,10 @@ function buildUserFromProfile(
 
         actif: profile.actif === true,
 
-        casaId: profile.casa?.id ?? null,
+        // /users/me renvoie casaId / codeCasa à plat (pas d'objet casa).
+        casaId: profile.casaId ?? profile.casa?.id ?? null,
 
-        codeCasa: profile.casa?.codeCasa ?? null,
+        codeCasa: profile.codeCasa ?? profile.casa?.codeCasa ?? null,
 
         casa: profile.casa ?? null,
 
@@ -227,6 +229,20 @@ export const AuthProvider: React.FC<
 
     const [user, setUser] =
         useState<AuthUser | null>(null);
+
+    /*
+     * Un utilisateur d'entreprise travaille toujours dans SA casa : on la place
+     * dans le CasaContext (lu par les pages) au lieu d'attendre une sélection
+     * que seul le superadmin peut faire.
+     */
+    const casaContext = useCasaContext();
+    useEffect(() => {
+        if (user && !user.superAdmin && user.casaId != null
+            && casaContext.casaId !== user.casaId) {
+            casaContext.setCasaId(user.casaId);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user, casaContext.casaId]);
 
     const [loading, setLoading] = useState(true);
 

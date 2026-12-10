@@ -5,6 +5,7 @@ import React, {
   useContext,
   useState,
   useCallback,
+  useMemo,
   type ReactNode,
 } from 'react';
 
@@ -75,19 +76,30 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({
     []
   );
 
-  const toast: ToastContextType = {
-    success: (message, title = 'Succès') =>
+  const success = useCallback(
+    (message: string, title = 'Succès'): void =>
       add('success', message, title),
-
-    error: (message, title = 'Erreur') =>
+    [add]
+  );
+  const error = useCallback(
+    (message: string, title = 'Erreur'): void =>
       add('error', message, title),
-
-    warning: (message, title = 'Attention') =>
+    [add]
+  );
+  const warning = useCallback(
+    (message: string, title = 'Attention'): void =>
       add('warning', message, title),
-
-    info: (message, title = 'Information') =>
+    [add]
+  );
+  const info = useCallback(
+    (message: string, title = 'Information'): void =>
       add('info', message, title),
-  };
+    [add]
+  );
+  const toast = useMemo<ToastContextType>(
+    () => ({ success, error, warning, info }),
+    [success, error, warning, info]
+  );
 
   return (
     <ToastContext.Provider value={toast}>

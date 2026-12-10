@@ -30,14 +30,14 @@ export const formatLimit = (value: number | null | undefined, suffix = ''): stri
 
 // Obtenir le libellé d'un plan
 export const getPlanLabel = (plan?: TypePlan | string): string => {
-    if (!plan) return 'Gratuit';
+    if (!plan) return 'Essai gratuit';
     return PLANS[plan]?.label || plan;
 };
 
 // Obtenir le style d'un plan
 export const getPlanStyle = (plan?: TypePlan | string): string => {
-    if (!plan) return PLANS.FREE.couleur;
-    return PLANS[plan]?.couleur || PLANS.FREE.couleur;
+    if (!plan) return PLANS.TRIAL.couleur;
+    return PLANS[plan]?.couleur || PLANS.TRIAL.couleur;
 };
 
 // Obtenir le libellé d'un statut
@@ -128,7 +128,7 @@ export const formToPayload = (form: Partial<Casa>, editing: boolean): Partial<Ca
         idNat: form.idNat?.trim() || undefined,
         // Le plan FREE n'est pas envoyé : le backend démarre alors une
         // période d'essai (statut ESSAI, plan STARTER).
-        plan: form.plan && form.plan !== 'FREE' ? form.plan : undefined,
+        plan: form.plan && form.plan !== 'TRIAL' ? form.plan : undefined,
         config: {
             ...DEFAULT_CONFIG,
             ...form.config,
@@ -159,7 +159,7 @@ export const DEFAULT_FORM: Casa = {
     nif: '',
     rccm: '',
     idNat: '',
-    plan: 'FREE',
+    plan: 'TRIAL',
     config: { ...DEFAULT_CONFIG },
 };
 

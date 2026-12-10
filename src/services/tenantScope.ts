@@ -33,7 +33,7 @@ export function clearTenantScope(): void {
 }
 
 export function getTenantCasaId(): number | null {
-    return currentCasaId;
+    return currentCasaId ?? readSavedCasaId();
 }
 
 export function isTenantScoped(): boolean {

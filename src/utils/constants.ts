@@ -13,42 +13,42 @@ export const DEFAULT_CONFIG = {
     separateurMillier: ' ',
 };
 
-// Plans (pour l'UI) — alignés sur l'enum backend TypePlan
+// Plans (pour l'UI) — mêmes clés que l'enum backend TypePlan et la table plans
 export const PLANS: Record<string, PlanDetails> = {
-    FREE: {
-        label: 'Gratuit',
-        description: 'Pour découvrir l’application',
-        utilisateursMax: 3,
+    TRIAL: {
+        label: 'Essai gratuit',
+        description: '14 jours pour découvrir la plateforme',
+        utilisateursMax: 1,
         stockageMaxGo: 1,
-        maxEnregistrements: 500,
+        maxEnregistrements: 100,
         couleur: 'bg-gray-100 text-gray-700',
         cycleDefault: 'MENSUEL',
     },
     STARTER: {
         label: 'Starter',
-        description: 'Pour les petites structures',
-        utilisateursMax: 3,
+        description: 'Modules de base pour les petites entreprises',
+        utilisateursMax: 5,
         stockageMaxGo: 5,
         maxEnregistrements: 5000,
         couleur: 'bg-blue-100 text-blue-700',
         cycleDefault: 'MENSUEL',
     },
-    PRO: {
-        label: 'Professionnel',
-        description: 'Pour les entreprises en croissance',
-        utilisateursMax: 10,
+    STANDARD: {
+        label: 'Standard',
+        description: 'Tous les modules sauf Finances et Production',
+        utilisateursMax: 20,
         stockageMaxGo: 20,
-        maxEnregistrements: 50000,
-        couleur: 'bg-indigo-100 text-indigo-700',
+        maxEnregistrements: 20000,
+        couleur: 'bg-purple-100 text-purple-700',
         cycleDefault: 'MENSUEL',
     },
-    ENTERPRISE: {
-        label: 'Entreprise',
-        description: 'Capacité personnalisée',
-        utilisateursMax: null,
-        stockageMaxGo: null,
-        maxEnregistrements: null,
-        couleur: 'bg-green-100 text-green-700',
+    PREMIUM: {
+        label: 'Premium',
+        description: 'Tous les modules sauf Production',
+        utilisateursMax: 50,
+        stockageMaxGo: 50,
+        maxEnregistrements: 50000,
+        couleur: 'bg-indigo-100 text-indigo-700',
         cycleDefault: 'MENSUEL',
     },
 };
