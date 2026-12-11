@@ -44,7 +44,7 @@ export const PLANS: Record<string, PlanDetails> = {
     },
     PREMIUM: {
         label: 'Premium',
-        description: 'Tous les modules sauf Production',
+        description: 'Tous les modules, Production comprise',
         utilisateursMax: 50,
         stockageMaxGo: 50,
         maxEnregistrements: 50000,

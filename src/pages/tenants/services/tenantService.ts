@@ -100,8 +100,10 @@ export const tenantService = {
         const qs = reason ? `?reason=${encodeURIComponent(reason)}` : '';
         return apiService.post<CasaDTO>(`${CASA_ENDPOINT}/${id}/suspend${qs}`, null);
     },
-    reactivate: (id: number): Promise<CasaDTO> => {
-        return apiService.post<CasaDTO>(`${CASA_ENDPOINT}/${id}/reactivate`, null);
+    // Suspendue : reprise de l'abonnement. Expirée : nouvel abonnement sur `plan`.
+    reactivate: (id: number, plan?: TypePlan): Promise<CasaDTO> => {
+        const qs = plan ? `?plan=${encodeURIComponent(plan)}` : '';
+        return apiService.post<CasaDTO>(`${CASA_ENDPOINT}/${id}/reactivate${qs}`, null);
     },
 
     // Statut et plan du dernier abonnement de chaque organisation (superadmin)

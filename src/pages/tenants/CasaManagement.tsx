@@ -129,6 +129,8 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
     const [showSelfRegistrationModal, setShowSelfRegistrationModal] = useState<boolean>(false);
     const [showPlanModal, setShowPlanModal] = useState<Casa | null>(null);
     const [planModalPlan, setPlanModalPlan] = useState<string>('STARTER');
+    // Vrai : le modal sert à réactiver une entreprise expirée (nouvel abonnement)
+    const [planModalRenouveler, setPlanModalRenouveler] = useState(false);
     
     const [provisionForm, setProvisionForm] = useState({
         intituleCasa: '',
@@ -227,6 +229,15 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
     // Ouvrir le modal de changement de plan
     const openChangePlan = (casa: Casa) => {
         setPlanModalPlan(casa.plan || 'STARTER');
+        setPlanModalRenouveler(false);
+        setShowPlanModal(casa);
+        toggleActionMenu(null);
+    };
+
+    // Entreprise expirée : choisir le plan du nouvel abonnement (l'essai gratuit est exclu)
+    const openRenouvellement = (casa: Casa) => {
+        setPlanModalPlan(casa.plan && casa.plan !== 'TRIAL' ? casa.plan : 'STARTER');
+        setPlanModalRenouveler(true);
         setShowPlanModal(casa);
         toggleActionMenu(null);
     };
@@ -1230,6 +1241,16 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                                             </button>
 
                                             {/* Suspension : bloque l'accès aux données des utilisateurs de l'entreprise */}
+                                            {safeIsSuperAdmin() && casa.statutAbonnement === 'EXPIRE' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openRenouvellement(casa)}
+                                                    className="w-full flex items-center px-4 py-2 text-sm text-green-700 hover:bg-green-50"
+                                                >
+                                                    <PlayCircle className="w-4 h-4 mr-2" />
+                                                    Réactiver (nouvel abonnement)
+                                                </button>
+                                            )}
                                             {safeIsSuperAdmin() && casa.statutAbonnement === 'SUSPENDU' && (
                                                 <button
                                                     type="button"
@@ -2212,11 +2233,12 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                         <div className="flex items-center justify-between mb-6">
                             <div>
                                 <h3 id="plan-modal-title" className="text-lg font-medium text-gray-800">
-                                    Changer le plan
+                                    {planModalRenouveler ? 'Réactiver avec un nouvel abonnement' : 'Changer le plan'}
                                 </h3>
                                 <p className="text-sm text-gray-500 mt-1">
-                                    {showPlanModal.intituleCasa} — plan actuel :{' '}
-                                    {getPlanLabel(showPlanModal.plan)}
+                                    {planModalRenouveler
+                                        ? `${showPlanModal.intituleCasa} — abonnement expiré (${getPlanLabel(showPlanModal.plan)}). Une première facture mensuelle sera émise.`
+                                        : <>{showPlanModal.intituleCasa} — plan actuel :{' '}{getPlanLabel(showPlanModal.plan)}</>}
                                 </p>
                             </div>
                             <button
@@ -2240,7 +2262,9 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                             value={planModalPlan}
                             onChange={(event) => setPlanModalPlan(event.target.value)}
                         >
-                            {Object.entries(PLANS).map(([key, plan]) => (
+                            {Object.entries(PLANS)
+                                .filter(([key]) => !planModalRenouveler || key !== 'TRIAL')
+                                .map(([key, plan]) => (
                                 <option key={key} value={key}>
                                     {plan.label} - {plan.description}
                                 </option>
@@ -2257,13 +2281,18 @@ const CasaManagement: React.FC<CasaManagementProps> = ({
                             </button>
                             <button
                                 type="button"
-                                disabled={saving || planModalPlan === showPlanModal.plan}
+                                disabled={saving || (!planModalRenouveler && planModalPlan === showPlanModal.plan)}
                                 onClick={async () => {
                                     try {
-                                        await handleChangePlan(
-                                            showPlanModal,
-                                            planModalPlan as TypePlan
-                                        );
+                                        if (planModalRenouveler) {
+                                            await handleReactivate(showPlanModal, planModalPlan as TypePlan);
+                                            toast.success(`${showPlanModal.intituleCasa} est réactivée.`);
+                                        } else {
+                                            await handleChangePlan(
+                                                showPlanModal,
+                                                planModalPlan as TypePlan
+                                            );
+                                        }
                                         setShowPlanModal(null);
                                         setError('');
                                     } catch (err) {

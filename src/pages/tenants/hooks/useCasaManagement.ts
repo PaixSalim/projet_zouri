@@ -603,12 +603,12 @@ export const useCasaManagement = ({
         }
     };
 
-    const handleReactivate = async (casa: Casa) => {
+    const handleReactivate = async (casa: Casa, plan?: TypePlan) => {
         if (!casa.id) return;
         try {
             setSaving(true);
             setError('');
-            await tenantService.reactivate(casa.id);
+            await tenantService.reactivate(casa.id, plan);
             await loadCasas();
             loadStats();
         } catch (err) {
