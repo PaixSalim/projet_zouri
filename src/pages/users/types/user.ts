@@ -53,6 +53,8 @@ export interface UtilisateurDTO {
     lastLogin?: string | null;
 
     casaId?: number | null;
+    /** Modules du plan de l'entreprise (null : pas de restriction). */
+    modulesActifs?: string[] | null;
     codeCasa?: string | null;
     casa?: Casa | null;
 

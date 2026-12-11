@@ -41,6 +41,9 @@ export interface AuthUser {
     roles: string[];
     permissions: string[];
 
+    /** Modules du plan de l'entreprise ; null = pas de restriction (superadmin, sans abonnement). */
+    modulesActifs?: string[] | null;
+
     avatar?: string | null;
     photoUrl?: string | null;
 }
@@ -198,6 +201,8 @@ function buildUserFromProfile(
         casa: profile.casa ?? null,
 
         roles,permissions,
+
+        modulesActifs: profile.modulesActifs ?? null,
 
         avatar: profile.avatar ?? null,
 

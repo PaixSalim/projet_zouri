@@ -45,11 +45,14 @@ interface MenuItem {
   icon: ReactNode
   permission?: string | null
   adminOnly?: boolean
+  /** Module du plan d'abonnement requis (masqué s'il n'est pas inclus) */
+  module?: string
 }
 
 interface MenuDivider {
   divider: true
   label?: string
+  module?: string
 }
 
 type MenuEntry = MenuItem | MenuDivider
@@ -187,41 +190,47 @@ const menuItems: MenuEntry[] = [
     permission: 'DEVIS_READ',
   },
 
-  { divider: true, label: 'RH' },
+  { divider: true, label: 'RH', module: 'Ressources Humaines' },
 
   {
     title: 'Employés',
     path: '/employes',
+    module: 'Ressources Humaines',
     icon: <Briefcase className="w-5 h-5" />,
     permission: 'EMPLOYE_READ',
   },
   {
     title: 'Départements',
     path: '/departements',
+    module: 'Ressources Humaines',
     icon: <GitBranch className="w-5 h-5" />,
     permission: 'DEPARTEMENT_READ',
   },
   {
     title: 'Postes',
     path: '/postes',
+    module: 'Ressources Humaines',
     icon: <Award className="w-5 h-5" />,
     permission: 'POSTE_READ',
   },
   {
     title: 'Congés',
     path: '/conges',
+    module: 'Ressources Humaines',
     icon: <CalendarCheck className="w-5 h-5" />,
     permission: 'CONGE_READ',
   },
   {
     title: 'Présences',
     path: '/presences',
+    module: 'Ressources Humaines',
     icon: <Clock className="w-5 h-5" />,
     permission: 'PRESENCE_READ',
   },
   {
     title: 'Fiches de Paie',
     path: '/fiches-paie',
+    module: 'Ressources Humaines',
     icon: <DollarSign className="w-5 h-5" />,
     permission: 'FICHE_PAIE_READ',
   },
@@ -255,6 +264,7 @@ const menuItems: MenuEntry[] = [
   {
     title: 'Journal Trésorerie',
     path: '/journal-tresorerie',
+    module: 'Finances',
     icon: <BookOpen className="w-5 h-5" />,
     permission: 'JOURNAL_TRESORERIE_READ',
   },
@@ -318,7 +328,13 @@ export default function SideNav() {
   const {
     hasPermission,
     isSuperAdmin,
+    user,
   } = useAuth()
+
+  // Modules du plan : null = pas de restriction
+  const modulesActifs = user?.modulesActifs ?? null
+  const moduleInclus = (module?: string) =>
+    !module || !modulesActifs || modulesActifs.includes(module)
 
   const { casa } = useCasa() as {
     casa: Casa | null
@@ -370,6 +386,9 @@ export default function SideNav() {
              Divider avec label
              ----------------------------------------- */
           if (isMenuDivider(item)) {
+            if (!moduleInclus(item.module)) {
+              return null
+            }
             return (
               <li key={`divider-${index}`}>
                 <div className="side-nav__devider my-3" />
@@ -387,6 +406,7 @@ export default function SideNav() {
              Vérification permission
              ----------------------------------------- */
           const canSee =
+            moduleInclus(item.module) &&
             (!item.adminOnly || superAdmin) &&
             (
               !item.permission ||
