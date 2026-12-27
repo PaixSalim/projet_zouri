@@ -198,8 +198,8 @@ export default function TopBar() {
     ]
 
   const handleLogout = (): void => {
-    logout()
-    navigate('/login')
+    void logout()
+    navigate('/login', { replace: true })
   }
 
   const handleCasaChange = (
@@ -302,7 +302,8 @@ export default function TopBar() {
         </button>
 
         {notifOpen && (
-          <div className="absolute top-12 right-0 w-80 z-50 intro-y">
+          <div className="absolute right-0 w-80 z-50"
+            style={{ top: '3rem' }}>
             <div className="box p-4">
               <h3 className="font-semibold text-gray-700 mb-4">
                 Notifications
@@ -383,7 +384,8 @@ export default function TopBar() {
         </button>
 
         {accountOpen && (
-          <div className="absolute top-12 right-0 w-56 z-50 intro-y">
+          <div className="absolute right-0 w-56 z-50"
+            style={{ top: '3rem' }}>
             <div className="dropdown-box__content box">
 
               {/* Header */}
@@ -412,7 +414,7 @@ export default function TopBar() {
                       <Settings className="w-4 h-4 mr-2" />
                     ),
                     label: 'Paramètres',
-                    to: '#',
+                    to: '/parametres-entreprise',
                   },
                   {
                     icon: (

@@ -484,15 +484,18 @@ export const AuthProvider: React.FC<
         useCallback(
             async () => {
 
+                // Ne pas attendre le serveur : sinon l'utilisateur, encore connecté,
+                // est renvoyé de /login vers le tableau de bord.
+                const revocation = apiService.logout();
+                clearSession();
+
                 try {
-                    await apiService.logout();
+                    await revocation;
                 } catch (error) {
                     console.warn(
                         'Erreur logout serveur:',
                         error
                     );
-                } finally {
-                    clearSession();
                 }
 
             },

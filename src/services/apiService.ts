@@ -262,11 +262,15 @@ export const apiService = {
     },
 
     async logout(): Promise<void> {
-        try {
-            await apiClient.post('/users/logout', null);
-        } finally {
-            this.setToken(null);
-            localStorage.removeItem('refresh_token');
+        const token = this.getToken();
+        // La session locale s'arrête tout de suite, même si le serveur est lent ou en veille.
+        // Le jeton est transmis explicitement pour être révoqué côté serveur.
+        this.setToken(null);
+        localStorage.removeItem('refresh_token');
+        if (token) {
+            await apiClient.post('/users/logout', null, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
         }
     },
 
