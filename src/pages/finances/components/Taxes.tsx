@@ -5,13 +5,20 @@ import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import taxeService from '../services/taxeService';
-import type { TaxeDTO, TaxeRequest } from '../types/finance';
+import {
+  TYPE_TAXE_OPTIONS,
+  type TaxeDTO,
+  type TaxeRequest,
+  type TypeTaxeType,
+} from '../types/finance';
 import type { FormField } from '../../../components/Form';
 
 import { getApiErrorMessage } from '../../../utils/apiError';
 interface TaxeFormData {
   id?: number;
   nomTaxe: string;
+  typeTaxe: TypeTaxeType;
+  description?: string;
   taux: string;
 }
 
@@ -55,6 +62,8 @@ const Taxes: React.FC = () => {
     setEditing({
       id: taxe.id,
       nomTaxe: taxe.nomTaxe ?? '',
+      typeTaxe: taxe.typeTaxe ?? 'TVA',
+      description: taxe.description ?? undefined,
       taux: taxe.taux !== undefined && taxe.taux !== null ? String(taxe.taux) : '',
     });
     setShowForm(true);
@@ -90,7 +99,12 @@ const Taxes: React.FC = () => {
       }
 
       const taux = Number(data.taux ?? 0);
-      const request: TaxeRequest = { nomTaxe, taux };
+      const request: TaxeRequest = {
+        nomTaxe,
+        taux,
+        typeTaxe: (data.typeTaxe as TypeTaxeType) || 'TVA',
+        description: editing?.description,
+      };
 
       try {
         setSubmitting(true);
@@ -111,7 +125,7 @@ const Taxes: React.FC = () => {
         setSubmitting(false);
       }
     },
-    [editing?.id, loadTaxes, toast]
+    [editing, loadTaxes, toast]
   );
 
   const handleFormCancel = useCallback((): void => {
@@ -127,6 +141,13 @@ const Taxes: React.FC = () => {
         type: 'text',
         required: true,
         placeholder: 'Ex : TVA 18%',
+      },
+      {
+        name: 'typeTaxe',
+        label: 'Type de taxe',
+        type: 'select',
+        required: true,
+        options: TYPE_TAXE_OPTIONS,
       },
       {
         name: 'taux',
@@ -147,6 +168,13 @@ const Taxes: React.FC = () => {
         title: 'Nom',
         width: '250px',
         render: (value: unknown) => String(value ?? '-'),
+      },
+      {
+        key: 'typeTaxe',
+        title: 'Type',
+        width: '180px',
+        render: (_: unknown, item: TaxeDTO) =>
+          item.typeTaxeLabel ?? item.typeTaxe ?? '-',
       },
       {
         key: 'taux',
@@ -181,7 +209,7 @@ const Taxes: React.FC = () => {
             title={editing ? 'Modifier la taxe' : 'Ajouter une taxe'}
             fields={formFields}
             initialData={
-              (editing || { nomTaxe: '', taux: '' }) as Record<string, unknown>
+              (editing || { nomTaxe: '', typeTaxe: 'TVA', taux: '' }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}

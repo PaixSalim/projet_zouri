@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../../utils/apiError';
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { z } from 'zod';
 import {
@@ -161,7 +162,7 @@ export const useCasaManagement = ({
             } catch (err) {
                 const errorMessage =
                     (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
-                    (err as Error).message ||
+                    getApiErrorMessage(err, '') ||
                     'Impossible de charger les entreprises.';
                 setError(errorMessage);
                 setCasas([]);
@@ -177,19 +178,10 @@ export const useCasaManagement = ({
     const loadStats = useCallback(async () => {
         try {
             const raw = await tenantService.getStats();
-            // Le backend renvoie des clés « status_* » et « plan_* » :
-            // on les traduit dans la forme attendue par l'UI.
-            const statusEntries = Object.entries(raw).filter(([key]) =>
-                key.startsWith('status_')
-            );
-            const total = statusEntries.reduce(
-                (sum, [, value]) => sum + Number(value),
-                0
-            );
             setStats({
-                total,
-                supprimées: Number(raw.status_ANNULE || 0),
-                activesDerniers30Jours: Number(raw.status_ACTIVE || 0),
+                total: Number(raw.total || 0),
+                supprimées: Number(raw['supprimées'] || 0),
+                activesDerniers30Jours: Number(raw.activesDerniers30Jours || 0),
                 avecSiteWeb: 0,
                 avecEmail: 0,
                 avecTelephone: 0,
@@ -357,7 +349,7 @@ export const useCasaManagement = ({
             if (editing && form.id) {
                 savedCasa = await tenantService.update(form.id, payload);
             } else {
-                savedCasa = await tenantService.create(payload);
+                savedCasa = await tenantService.create(payload, form.plan || 'TRIAL');
             }
 
             const normalized = normalizeCasa(savedCasa);
@@ -376,6 +368,9 @@ export const useCasaManagement = ({
                     loadStats();
                 }
 
+                // Recharger le plan et le statut (absents de la réponse)
+                void loadCasas();
+
                 // Notifier le changement d'abonnement
                 if (onAbonnementChange && normalized.abonnementActif) {
                     onAbonnementChange(normalized);
@@ -389,7 +384,7 @@ export const useCasaManagement = ({
                 (err as { response?: { data?: { message?: string; error?: string } } }).response?.data
                     ?.message ||
                 (err as { response?: { data?: { error?: string } } }).response?.data?.error ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 'Une erreur est survenue lors de l’enregistrement.';
             setError(errorMessage);
         } finally {
@@ -430,7 +425,7 @@ export const useCasaManagement = ({
         } catch (err) {
             const errorMessage =
                 (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 'Impossible de supprimer cette entreprise.';
             setError(errorMessage);
             setConfirm({ open: false, item: null, type: null });
@@ -454,7 +449,7 @@ export const useCasaManagement = ({
         } catch (err) {
             const errorMessage =
                 (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 'Impossible de changer le plan.';
             setError(errorMessage);
             throw err;
@@ -477,6 +472,9 @@ export const useCasaManagement = ({
                 setCasas((previous) => [normalized, ...previous]);
                 loadStats();
 
+                // Recharger le plan et le statut (absents de la réponse)
+                void loadCasas();
+
                 // Notifier le changement d'abonnement
                 if (onAbonnementChange && normalized.abonnementActif) {
                     onAbonnementChange(normalized);
@@ -489,7 +487,7 @@ export const useCasaManagement = ({
                 (err as { response?: { data?: { message?: string; error?: string } } }).response?.data
                     ?.message ||
                 (err as { response?: { data?: { error?: string } } }).response?.data?.error ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 'Une erreur est survenue lors de la création.';
             setError(errorMessage);
             throw err;
@@ -512,6 +510,9 @@ export const useCasaManagement = ({
                 setCasas((previous) => [normalized, ...previous]);
                 loadStats();
 
+                // Recharger le plan et le statut (absents de la réponse)
+                void loadCasas();
+
                 // Notifier le changement d'abonnement
                 if (onAbonnementChange && normalized.abonnementActif) {
                     onAbonnementChange(normalized);
@@ -524,7 +525,7 @@ export const useCasaManagement = ({
                 (err as { response?: { data?: { message?: string; error?: string } } }).response?.data
                     ?.message ||
                 (err as { response?: { data?: { error?: string } } }).response?.data?.error ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 'Une erreur est survenue lors de l’inscription.';
             setError(errorMessage);
             throw err;
@@ -552,7 +553,7 @@ export const useCasaManagement = ({
         } catch (err) {
             const errorMessage =
                 (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 'Impossible de télécharger le logo.';
             setError(errorMessage);
             throw err;
@@ -594,7 +595,7 @@ export const useCasaManagement = ({
         } catch (err) {
             setError(
                 (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 "Impossible de suspendre l'entreprise."
             );
             throw err;
@@ -614,7 +615,7 @@ export const useCasaManagement = ({
         } catch (err) {
             setError(
                 (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
-                (err as Error).message ||
+                getApiErrorMessage(err, '') ||
                 "Impossible de réactiver l'entreprise."
             );
             throw err;

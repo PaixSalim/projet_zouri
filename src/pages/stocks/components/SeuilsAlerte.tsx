@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext.tsx';
+import { useAuth } from '../../../contexts/AuthContext.tsx';
+import { useCasa } from '../../../contexts/CasaContext.tsx';
+import NoCasaWarning from '../../../components/NoCasaWarning.tsx';
 import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
@@ -24,6 +27,9 @@ interface SeuilFormData {
 
 const SeuilsAlerte: React.FC = () => {
   const toast = useToast();
+  const { casaId } = useCasa();
+  const { user } = useAuth();
+  const sansEntreprise = user?.superAdmin === true && casaId == null;
 
   const [seuils, setSeuils] = useState<SeuilAlerteDTO[]>([]);
   const [produits, setProduits] = useState<ProduitDTO[]>([]);
@@ -65,9 +71,15 @@ const SeuilsAlerte: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    // Superadmin sans entreprise choisie : le serveur refuserait la demande (409).
+    if (sansEntreprise) {
+      setSeuils([]);
+      setProduits([]);
+      return;
+    }
     loadSeuils();
     loadProduits();
-  }, [loadSeuils, loadProduits]);
+  }, [loadSeuils, loadProduits, casaId, sansEntreprise]);
 
   const handleCreate = useCallback((): void => {
     setEditingSeuil(null);
@@ -240,6 +252,11 @@ const SeuilsAlerte: React.FC = () => {
 
   return (
     <div className="grid grid-cols-12 gap-6">
+      {sansEntreprise && (
+        <div className="col-span-12">
+          <NoCasaWarning />
+        </div>
+      )}
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
           <h2 className="text-lg font-medium truncate mr-5">

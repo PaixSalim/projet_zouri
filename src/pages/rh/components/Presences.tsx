@@ -6,7 +6,13 @@ import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import presenceService from '../services/presenceService';
 import employeService from '../services/employeService';
-import type { EmployeDTO, PresenceDTO, PresenceRequest } from '../types/rh';
+import {
+  STATUT_PRESENCE_OPTIONS,
+  type EmployeDTO,
+  type PresenceDTO,
+  type PresenceRequest,
+  type StatutPresenceType,
+} from '../types/rh';
 import type { FormField } from '../../../components/Form';
 
 import { getApiErrorMessage } from '../../../utils/apiError';
@@ -16,6 +22,8 @@ interface PresenceFormData {
   date: string;
   heureArrivee: string;
   heureDepart: string;
+  statut: StatutPresenceType;
+  notes?: string;
 }
 
 const formatDate = (value: unknown): string => {
@@ -88,10 +96,12 @@ const Presences: React.FC = () => {
   const handleEdit = useCallback((presence: PresenceDTO): void => {
     setEditing({
       id: presence.id,
-      employeId: presence.employe?.id ?? 0,
+      employeId: presence.employeId ?? 0,
       date: presence.date ?? '',
       heureArrivee: presence.heureArrivee ?? '',
       heureDepart: presence.heureDepart ?? '',
+      statut: presence.statut ?? 'PRESENT',
+      notes: presence.notes ?? undefined,
     });
     setShowForm(true);
   }, []);
@@ -131,7 +141,9 @@ const Presences: React.FC = () => {
       }
 
       const request: PresenceRequest = {
-        employe: employeId ? { id: employeId } : undefined,
+        employeId: employeId || editing?.employeId,
+        statut: (data.statut as StatutPresenceType) || 'PRESENT',
+        notes: editing?.notes,
         date,
         heureArrivee:
           typeof data.heureArrivee === 'string' && data.heureArrivee
@@ -162,7 +174,7 @@ const Presences: React.FC = () => {
         setSubmitting(false);
       }
     },
-    [editing?.id, loadPresences, toast]
+    [editing, loadPresences, toast]
   );
 
   const handleFormCancel = useCallback((): void => {
@@ -213,6 +225,13 @@ const Presences: React.FC = () => {
         required: true,
       },
       {
+        name: 'statut',
+        label: 'Statut',
+        type: 'select',
+        required: true,
+        options: STATUT_PRESENCE_OPTIONS,
+      },
+      {
         name: 'heureArrivee',
         label: "Heure d'arrivée",
         type: 'time',
@@ -242,9 +261,15 @@ const Presences: React.FC = () => {
         title: 'Employé',
         width: '220px',
         render: (_: unknown, item: PresenceDTO) =>
-          item.employe
-            ? `${item.employe.matricule ?? ''} — ${item.employe.nom ?? ''} ${item.employe.prenom ?? ''}`
+          item.nomCompletEmploye
+            ? `${item.matriculeEmploye ?? ''} — ${item.nomCompletEmploye}`
             : '-',
+      },
+      {
+        key: 'statut',
+        title: 'Statut',
+        width: '120px',
+        render: (_: unknown, item: PresenceDTO) => item.statutLabel ?? '-',
       },
       {
         key: 'heureArrivee',
@@ -289,6 +314,7 @@ const Presences: React.FC = () => {
                 date: '',
                 heureArrivee: '',
                 heureDepart: '',
+                statut: 'PRESENT',
               }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}

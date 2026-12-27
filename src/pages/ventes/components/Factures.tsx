@@ -227,7 +227,7 @@ const Factures: React.FC = () => {
             </option>
             {facturableVentes.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.codeVente} — {v.client?.nomClient ?? ''}
+                {v.codeVente} — {v.nomClient ?? v.client?.nomClient ?? ''}
               </option>
             ))}
           </select>

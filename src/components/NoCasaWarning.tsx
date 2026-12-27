@@ -1,5 +1,5 @@
-import React from 'react';
-import { useCasa } from '../contexts/CasaContext';
+import React, { useCallback } from 'react';
+import { useAuth } from '../contexts/AuthContext.tsx';
 import { useCasaManagement } from '../pages/tenants/hooks/useCasaManagement';
 
 interface NoCasaWarningProps {
@@ -11,7 +11,9 @@ const NoCasaWarning: React.FC<NoCasaWarningProps> = ({
   message = 'Veuillez sélectionner une entreprise pour accéder à cette fonctionnalité.',
   showCasaSelector = false,
 }) => {
-  const { safeIsSuperAdmin, casas, selectCasa, casaId } = useCasaManagement({});
+  const { user } = useAuth();
+  const isSuperAdmin = useCallback(() => user?.superAdmin === true, [user?.superAdmin]);
+  const { safeIsSuperAdmin, casas, selectCasa, casaId } = useCasaManagement({ isSuperAdmin });
 
   // Le message ne doit être affiché QUE pour le SuperAdmin 
   if (!safeIsSuperAdmin()) { 

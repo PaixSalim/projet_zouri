@@ -54,7 +54,7 @@ const paiementBadge = (statut?: StatutPaiementType): string => {
 };
 
 const formatMontant = (value: number | null | undefined, devise?: string): string =>
-  value != null ? `${value} ${devise || 'EUR'}` : '-';
+  value != null ? `${value} ${devise || 'XOF'}` : '-';
 
 const FacturesAbonnement: React.FC = () => {
   const toast = useToast();
@@ -336,19 +336,19 @@ const FacturesAbonnement: React.FC = () => {
           </div>
           <div className="box p-5">
             <div className="text-3xl font-bold leading-8 text-theme-3">
-              {stats.montantTotal.toLocaleString()} €
+              {stats.montantTotal.toLocaleString()} F CFA
             </div>
             <div className="text-base text-slate-500 mt-1">Montant total</div>
           </div>
           <div className="box p-5">
             <div className="text-3xl font-bold leading-8 text-green-600">
-              {stats.paye.toLocaleString()} €
+              {stats.paye.toLocaleString()} F CFA
             </div>
             <div className="text-base text-slate-500 mt-1">Payé</div>
           </div>
           <div className="box p-5">
             <div className="text-3xl font-bold leading-8 text-orange-600">
-              {stats.restant.toLocaleString()} €
+              {stats.restant.toLocaleString()} F CFA
             </div>
             <div className="text-base text-slate-500 mt-1">Restant</div>
           </div>
@@ -658,13 +658,13 @@ const FacturesAbonnement: React.FC = () => {
                               <td className="py-2 text-center">{l.quantite ?? 1}</td>
                               <td className="py-2 text-center">
                                 {l.prixUnitaire != null
-                                  ? `${l.prixUnitaire} ${detail.devise || 'EUR'}`
+                                  ? `${l.prixUnitaire} ${detail.devise || 'XOF'}`
                                   : '-'}
                               </td>
                               <td className="py-2 text-right font-medium">
                                 {l.prixUnitaire != null
                                   ? `${(Number(l.prixUnitaire) * Number(l.quantite ?? 1)).toFixed(2)} ${
-                                      detail.devise || 'EUR'
+                                      detail.devise || 'XOF'
                                     }`
                                   : '-'}
                               </td>

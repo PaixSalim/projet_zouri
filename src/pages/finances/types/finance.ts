@@ -64,15 +64,31 @@ export interface FactureFournisseurRefDTO {
   numFacture?: string;
 }
 
+// Aligné sur l'enum backend TypeTaxe.java
+export type TypeTaxeType = 'TVA' | 'IS' | 'IBPS' | 'DROIT_DOUANE' | 'AUTRE';
+
+export const TYPE_TAXE_OPTIONS: { label: string; value: TypeTaxeType }[] = [
+  { label: 'TVA', value: 'TVA' },
+  { label: 'Impôt sur les sociétés', value: 'IS' },
+  { label: 'Impôt sur les bénéfices', value: 'IBPS' },
+  { label: 'Droit de douane', value: 'DROIT_DOUANE' },
+  { label: 'Autre taxe', value: 'AUTRE' },
+];
+
 export interface TaxeDTO {
   id: number;
   nomTaxe?: string;
+  typeTaxe?: TypeTaxeType;
+  typeTaxeLabel?: string;
+  description?: string | null;
   taux?: number;
   casaDTO?: CasaRef | null;
 }
 
 export interface TaxeRequest {
   nomTaxe?: string;
+  typeTaxe?: TypeTaxeType;
+  description?: string;
   taux?: number;
 }
 

@@ -172,6 +172,9 @@ export interface LigneDevisDTO {
   id: number;
   quantite?: number;
   prixUnitaire?: number;
+  remise?: number | null;
+  tauxTva?: number | null;
+  description?: string | null;
   total?: number;
   produit?: ProduitRefDTO | null;
   devis?: DevisDTO | null;
@@ -189,15 +192,21 @@ export interface DevisDTO {
   casaDTO?: CasaRef | null;
 }
 
+// Le backend exige le client et au moins une ligne (création et modification).
 export interface DevisCreateRequest {
-  clientDTO: { id: number };
-  dateCreation?: string;
+  clientId: number;
   dateExpiration?: string;
+  lignes: {
+    produitId: number;
+    quantite: number;
+    prixUnitaire: number;
+    tauxTva?: number;
+    remise?: number;
+    description?: string;
+  }[];
 }
 
-export interface DevisUpdateRequest {
-  dateExpiration?: string;
-}
+export type DevisUpdateRequest = DevisCreateRequest;
 
 // Aligné sur l'enum backend MotifAvoir.java
 export type MotifAvoirType =

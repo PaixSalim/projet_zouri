@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useToast } from '../../../contexts/ToastContext.tsx';
+import { useAuth } from '../../../contexts/AuthContext.tsx';
+import { useCasa } from '../../../contexts/CasaContext.tsx';
+import NoCasaWarning from '../../../components/NoCasaWarning.tsx';
 import Table, { Column } from '../../../components/Table.tsx';
 import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
+import InventaireSaisie from './InventaireSaisie.tsx';
 import inventaireService from '../services/inventaireService';
 import stockService from '../services/stockService';
 import type { FormField } from '../../../components/Form';
@@ -21,6 +25,9 @@ interface InventaireFormData {
 
 const Inventaires: React.FC = () => {
   const toast = useToast();
+  const { casaId } = useCasa();
+  const { user } = useAuth();
+  const sansEntreprise = user?.superAdmin === true && casaId == null;
 
   const [inventaires, setInventaires] = useState<InventaireDTO[]>([]);
   const [entrepots, setEntrepots] = useState<EntrepotDTO[]>([]);
@@ -28,6 +35,7 @@ const Inventaires: React.FC = () => {
   const [loadingEntrepots, setLoadingEntrepots] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [comptage, setComptage] = useState<InventaireDTO | null>(null);
   const [confirm, setConfirm] = useState<{
     open: boolean;
     item: InventaireDTO | null;
@@ -61,13 +69,49 @@ const Inventaires: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    // Superadmin sans entreprise choisie : le serveur refuserait la demande (409).
+    if (sansEntreprise) {
+      setInventaires([]);
+      setEntrepots([]);
+      return;
+    }
     loadInventaires();
     loadEntrepots();
-  }, [loadInventaires, loadEntrepots]);
+  }, [loadInventaires, loadEntrepots, casaId, sansEntreprise]);
 
   const handleCreate = useCallback((): void => {
     setShowForm(true);
   }, []);
+
+  // Démarre l'inventaire si besoin, puis ouvre la saisie des quantités comptées.
+  const handleCompter = useCallback(
+    async (inventaire: InventaireDTO): Promise<void> => {
+      try {
+        if (inventaire.statut === 'BROUILLON') {
+          await inventaireService.demarrer(inventaire.id);
+          await loadInventaires();
+        }
+        setComptage(await inventaireService.findById(inventaire.id));
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, "Impossible d'ouvrir l'inventaire"));
+      }
+    },
+    [loadInventaires, toast]
+  );
+
+  const handleAnnuler = useCallback(
+    async (inventaire: InventaireDTO): Promise<void> => {
+      try {
+        await inventaireService.annuler(inventaire.id);
+        toast.success('Inventaire annulé');
+        setComptage(null);
+        await loadInventaires();
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, "Erreur lors de l'annulation"));
+      }
+    },
+    [loadInventaires, toast]
+  );
 
   const handleDelete = useCallback((inventaire: InventaireDTO): void => {
     setConfirm({ open: true, item: inventaire });
@@ -191,6 +235,11 @@ const Inventaires: React.FC = () => {
 
   return (
     <div className="grid grid-cols-12 gap-6">
+      {sansEntreprise && (
+        <div className="col-span-12">
+          <NoCasaWarning />
+        </div>
+      )}
       <div className="col-span-12">
         <div className="intro-y flex items-center h-10">
           <h2 className="text-lg font-medium truncate mr-5">Inventaires</h2>
@@ -227,6 +276,17 @@ const Inventaires: React.FC = () => {
         onCancel={() => setConfirm({ open: false, item: null })}
       />
 
+      {comptage && (
+        <div className="col-span-12">
+          <InventaireSaisie
+            key={comptage.id}
+            inventaire={comptage}
+            onClose={() => setComptage(null)}
+            onChange={loadInventaires}
+          />
+        </div>
+      )}
+
       <div className="col-span-12">
         <Table
           data={inventaires}
@@ -236,6 +296,28 @@ const Inventaires: React.FC = () => {
           // Supprimable tant qu'il n'a pas été démarré (ou s'il est annulé)
           onDelete={handleDelete}
           canDelete={(i) => i.statut === 'BROUILLON' || i.statut === 'ANNULE'}
+          customActions={(i) =>
+            i.statut === 'BROUILLON' || i.statut === 'EN_COURS' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleCompter(i)}
+                  className="text-xs text-theme-1 hover:text-theme-2 mr-2"
+                >
+                  {i.statut === 'BROUILLON' ? 'Démarrer' : 'Compter'}
+                </button>
+                {i.statut === 'EN_COURS' && (
+                  <button
+                    type="button"
+                    onClick={() => handleAnnuler(i)}
+                    className="text-xs text-red-600 mr-2"
+                  >
+                    Annuler
+                  </button>
+                )}
+              </>
+            ) : null
+          }
           searchable={true}
           searchPlaceholder="Rechercher par entrepôt..."
           emptyMessage="Aucun inventaire trouvé"

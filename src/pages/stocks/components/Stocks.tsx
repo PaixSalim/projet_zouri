@@ -262,7 +262,6 @@ const Stocks: React.FC = () => {
                 </label>
                 <select
                   value={opProduit}
-                  disabled={opProduit > 0}
                   onChange={(e) => setOpProduit(Number(e.target.value))}
                   className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-theme-1 focus:border-theme-1"
                 >

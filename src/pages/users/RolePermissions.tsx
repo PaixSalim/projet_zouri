@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../utils/apiError';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext.tsx';
 import { useToast } from '../../contexts/ToastContext.tsx';
@@ -98,7 +99,7 @@ const isAdminSuper = user?.superAdmin === true;
 
     } catch (err) {
         const errorMessage =
-            (err as Error).message ||
+            getApiErrorMessage(err, '') ||
             'Erreur lors du chargement des données';
 
         toast.error(errorMessage);
@@ -249,7 +250,7 @@ const isAdminSuper = user?.superAdmin === true;
         setShowForm(false);
         await loadData();
       } catch (err) {
-        const errorMessage = (err as Error).message || 'Erreur lors de la sauvegarde';
+        const errorMessage = getApiErrorMessage(err, '') || 'Erreur lors de la sauvegarde';
         setError(errorMessage);
       } finally {
         setSaving(false);
@@ -275,7 +276,7 @@ const isAdminSuper = user?.superAdmin === true;
       if (selectedRole?.id === confirm.item.id) setSelectedRole(null);
       await loadData();
     } catch (err) {
-      const errorMessage = (err as Error).message || 'Erreur lors de la suppression';
+      const errorMessage = getApiErrorMessage(err, '') || 'Erreur lors de la suppression';
       toast.error(errorMessage);
     } finally {
       setConfirm({ open: false, item: null });

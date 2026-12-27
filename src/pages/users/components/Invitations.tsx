@@ -34,10 +34,8 @@ const Invitations: React.FC = () => {
     setLoading(true);
     try {
       const data = await invitationService.getAll();
-      const filtered = casaId
-        ? (data || []).filter((inv) => inv.casa?.id === casaId)
-        : data || [];
-      setInvitations(filtered);
+      // Le serveur ne renvoie que les invitations de l'entreprise courante.
+      setInvitations(data || []);
     } catch (error) {
       console.error('Erreur chargement invitations:', error);
       toast.error(getApiErrorMessage(error, 'Impossible de charger les invitations'));

@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../../utils/apiError';
 import React, {
   useCallback,
   useEffect,
@@ -70,7 +71,16 @@ export const useProduits = ({
     item: null,
   });
 
+  const sansEntreprise =
+    isSuperAdmin && (propCasaId ?? contextCasaId) == null;
+
   const loadProduits = useCallback(async () => {
+    // Superadmin sans entreprise choisie : le serveur refuserait la demande (409).
+    if (sansEntreprise) {
+      setProduits([]);
+      return;
+    }
+
     try {
       setLoading(true);
 
@@ -86,7 +96,7 @@ export const useProduits = ({
       );
 
       toast.error(
-        (error as Error).message ||
+        getApiErrorMessage(error, '') ||
         'Impossible de charger les produits'
       );
 
@@ -94,7 +104,7 @@ export const useProduits = ({
     } finally {
       setLoading(false);
     }
-  }, [toast, isSuperAdmin]);
+  }, [toast, isSuperAdmin, sansEntreprise]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -153,6 +163,7 @@ export const useProduits = ({
     loadCategories();
     loadTaxes();
   }, [
+    contextCasaId,
     loadProduits,
     loadCategories,
     loadTaxes,
@@ -172,7 +183,7 @@ export const useProduits = ({
         prixHt: produit.prixHt ?? 0,
         tauxTva: produit.tauxTva ?? 0,
         categorieId: produit.categorieId ?? produit.categorieDTO?.id,
-        taxeId: produit.taxeDTO?.id,
+        taxeId: produit.taxeId ?? produit.taxeDTO?.id,
       });
 
       setShowForm(true);
@@ -207,7 +218,7 @@ export const useProduits = ({
       await loadProduits();
     } catch (error) {
       toast.error(
-        (error as Error).message || 'Erreur lors de la suppression'
+        getApiErrorMessage(error, 'Erreur lors de la suppression')
       );
     } finally {
       setConfirm({
@@ -245,6 +256,8 @@ export const useProduits = ({
             prixHt,
             prixTtc,
             tauxTva,
+            categorieId: Number(formData.categorieId),
+            taxeId: formData.taxeId ? Number(formData.taxeId) : undefined,
           };
 
           await produitService.update(editingProduit.id, updateRequest);
@@ -279,8 +292,7 @@ export const useProduits = ({
         );
 
         toast.error(
-          (error as Error).message ||
-          "Erreur lors de l'enregistrement"
+          getApiErrorMessage(error, "Erreur lors de l'enregistrement")
         );
       }
     },

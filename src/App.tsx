@@ -12,6 +12,7 @@ import { CasaProvider } from './contexts/CasaContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext.tsx';
 
 import ProtectedRoute from './components/ProtectedRoute.tsx';
+import EntrepriseRequise from './components/EntrepriseRequise.tsx';
 import { ToastProvider } from './contexts/ToastContext.tsx';
 import { EntrepriseProvider } from './contexts/EntrepriseContext.tsx';
 
@@ -21,6 +22,7 @@ import MainLayout from './layouts/MainLayout.tsx';
 import Login from './pages/users/Login.tsx';
 import SetupPassword from './pages/users/SetupPassword.tsx';
 import ResetPassword from './pages/users/ResetPassword.tsx';
+import ConfirmEmail from './pages/users/ConfirmEmail.tsx';
 import Dashboard from './pages/Dashboard.tsx';
 import ModulePlaceholder from './pages/ModulePlaceholder.tsx';
 
@@ -123,6 +125,12 @@ function App(): React.ReactElement {
                   element={<SetupPassword />}
                 />
 
+                {/* Confirmation d'une auto-inscription (lien reçu par e-mail) */}
+                <Route
+                  path="/auth/confirm"
+                  element={<ConfirmEmail />}
+                />
+
                 {/* Mot de passe oublié (lien du code reçu par e-mail) */}
                 <Route
                   path="/auth/reset-password"
@@ -161,6 +169,9 @@ function App(): React.ReactElement {
                       </ProtectedRoute>
                     }
                   />
+
+                  {/* Écrans qui travaillent sur une entreprise */}
+                  <Route element={<EntrepriseRequise />}>
 
                   {/* ==================================================
                      MODULE ACHATS
@@ -489,6 +500,8 @@ function App(): React.ReactElement {
                       </ProtectedRoute>
                     }
                   />
+
+                  </Route>
 
                   {/* ==================================================
                      MODULE UTILISATEURS

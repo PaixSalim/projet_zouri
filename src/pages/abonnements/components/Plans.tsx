@@ -39,7 +39,7 @@ const EMPTY_FORM: PlanFormData = {
   typePlan: 'TRIAL',
   nom: '',
   description: '',
-  devise: 'EUR',
+  devise: 'XOF',
   prixMensuel: '',
   prixAnnuel: '',
   maxUtilisateurs: '1',
@@ -112,7 +112,7 @@ const Plans: React.FC = () => {
       typePlan: plan.typePlan ?? 'TRIAL',
       nom: plan.nom ?? '',
       description: plan.description ?? '',
-      devise: plan.devise ?? 'EUR',
+      devise: plan.devise ?? 'XOF',
       prixMensuel:
         plan.prixMensuel !== undefined && plan.prixMensuel !== null
           ? String(plan.prixMensuel)
@@ -318,7 +318,7 @@ const Plans: React.FC = () => {
         fullWidth: true,
       },
       ...(editing?.id
-        ? [{ name: 'devise', label: 'Devise', type: 'text' as const, required: true, placeholder: 'EUR' }]
+        ? [{ name: 'devise', label: 'Devise', type: 'text' as const, required: true, placeholder: 'XOF' }]
         : []),
       { name: 'prixMensuel', label: 'Prix mensuel', type: 'number', placeholder: '0.00' },
       { name: 'prixAnnuel', label: 'Prix annuel', type: 'number', placeholder: '0.00' },
@@ -438,15 +438,15 @@ const Plans: React.FC = () => {
         key: 'prixMensuel',
         title: 'Prix/mois',
         width: '100px',
-        render: (value: unknown) =>
-          value !== undefined && value !== null ? `${value} €` : '-',
+        render: (value: unknown, item: { devise?: string }) =>
+          value !== undefined && value !== null ? `${value} ${item.devise || 'XOF'}` : '-',
       },
       {
         key: 'prixAnnuel',
         title: 'Prix/an',
         width: '100px',
-        render: (value: unknown) =>
-          value !== undefined && value !== null ? `${value} €` : '-',
+        render: (value: unknown, item: { devise?: string }) =>
+          value !== undefined && value !== null ? `${value} ${item.devise || 'XOF'}` : '-',
       },
       {
         key: 'maxUtilisateurs',

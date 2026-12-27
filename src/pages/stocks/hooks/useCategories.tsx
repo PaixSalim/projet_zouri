@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../../utils/apiError';
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { categorieService } from '../services/categorieService';
 import {
@@ -52,7 +53,7 @@ export const useCategories = ({ casaId: propCasaId }: UseCategoriesProps = {}) =
       setCategories(data || []);
     } catch (error) {
       const errorMessage =
-        (error as Error).message ||
+        getApiErrorMessage(error, '') ||
         'Impossible de charger les catégories';
 
       toast.error(errorMessage);
@@ -122,7 +123,7 @@ export const useCategories = ({ casaId: propCasaId }: UseCategoriesProps = {}) =
       toast.success(`Catégorie "${confirm.item.designation}" supprimée`);
       await loadCategories();
     } catch (error) {
-      const errorMessage = (error as Error).message || 'Erreur lors de la suppression de la catégorie';
+      const errorMessage = getApiErrorMessage(error, '') || 'Erreur lors de la suppression de la catégorie';
       toast.error(errorMessage);
     } finally {
       setConfirm({ open: false, item: null });
@@ -156,7 +157,7 @@ export const useCategories = ({ casaId: propCasaId }: UseCategoriesProps = {}) =
         setEditingCategorie(null);
         await loadCategories();
       } catch (error) {
-        const errorMessage = (error as Error).message || "Erreur lors de l'enregistrement de la catégorie";
+        const errorMessage = getApiErrorMessage(error, '') || "Erreur lors de l'enregistrement de la catégorie";
         toast.error(errorMessage);
       }
     },

@@ -31,38 +31,29 @@ const userService = {
                 nom: request.nom || undefined,
                 username: request.username,
                 email: request.email,
-                tel: request.telephone || undefined,
+                telephone: request.telephone || undefined,
+                poste: request.poste || undefined,
                 password: request.password,
-                superAdmin: false,
-                actif: true,
-                casa: casaId != null
-                    ? { id: casaId }
-                    : undefined,
-                roles: (request.roleIds ?? [])
-                    .map((id) => ({ id })),
-            }
+                roleIds: request.roleIds ?? [],
+            },
+            // L'entreprise du nouvel utilisateur est celle du contexte serveur.
+            casaId != null
+                ? { headers: { 'X-Casa-ID': String(casaId) } }
+                : undefined
         );
     },
 
     async update(id: number, request: UtilisateurUpdateRequest): Promise<UtilisateurDTO> {
-        const casaId = request.casaId ?? getTenantCasaId();
         return apiService.patch<UtilisateurDTO>(
             `${USER_ENDPOINT}/${id}`,
             {
                 nom: request.nom || undefined,
                 username: request.username,
                 email: request.email,
-                tel: request.telephone || undefined,
-                casa: casaId != null
-                    ? { id: casaId }
-                    : undefined,
-                /*
-                 * superAdmin est volontairement absent : le backend
-                 * préserve la valeur existante quand le champ n'est
-                 * pas fourni.
-                 */
-                roles: (request.roleIds ?? [])
-                    .map((id) => ({ id })),
+                telephone: request.telephone ?? undefined,
+                poste: request.poste ?? undefined,
+                // Absent (page Profil) : le backend garde les rôles actuels.
+                roleIds: request.roleIds,
             }
         );
     },

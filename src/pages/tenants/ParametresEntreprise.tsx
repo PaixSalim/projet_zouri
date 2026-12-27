@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../utils/apiError';
 import React, { useEffect, useState } from 'react';
 import NoCasaWarning from '../../components/NoCasaWarning.tsx';
 import { useCasa } from '../../contexts/CasaContext.tsx';
@@ -294,12 +295,7 @@ const ParametresEntreprise = (): React.ReactElement => {
 
       toast.success('Paramètres enregistrés');
     } catch (error) {
-      const apiError = error as ApiError;
-
-      toast.error(
-        apiError.message ||
-          'Erreur lors de la sauvegarde'
-      );
+      toast.error(getApiErrorMessage(error, 'Erreur lors de la sauvegarde'));
     } finally {
       setSaving(false);
     }

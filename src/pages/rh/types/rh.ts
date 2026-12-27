@@ -86,9 +86,30 @@ export interface DepartementRequest {
   responsableId?: number;
 }
 
+// Aligné sur l'enum backend NiveauPoste.java
+export type NiveauPosteType =
+  | 'JUNIOR'
+  | 'INTERMEDIAIRE'
+  | 'SENIOR'
+  | 'MANAGER'
+  | 'DIRECTEUR';
+
+export const NIVEAU_POSTE_OPTIONS: { label: string; value: NiveauPosteType }[] = [
+  { label: 'Junior', value: 'JUNIOR' },
+  { label: 'Intermédiaire', value: 'INTERMEDIAIRE' },
+  { label: 'Senior', value: 'SENIOR' },
+  { label: 'Manager', value: 'MANAGER' },
+  { label: 'Directeur', value: 'DIRECTEUR' },
+];
+
 export interface PosteDTO {
   id: number;
   designationPoste?: string;
+  description?: string | null;
+  niveau?: NiveauPosteType;
+  niveauLabel?: string;
+  departementId?: number | null;
+  nomDepartement?: string | null;
   salaireMin?: number | null;
   salaireMax?: number | null;
   casaDTO?: CasaRef | null;
@@ -96,6 +117,9 @@ export interface PosteDTO {
 
 export interface PosteRequest {
   designationPoste?: string;
+  description?: string;
+  niveau?: NiveauPosteType;
+  departementId?: number;
   salaireMin?: number;
   salaireMax?: number;
 }
@@ -161,12 +185,36 @@ export interface CongeRequest {
   motif?: string;
 }
 
+// Aligné sur l'enum backend StatutPresence.java
+export type StatutPresenceType =
+  | 'PRESENT'
+  | 'ABSENT'
+  | 'RETARD'
+  | 'DEMI_JOURNEE'
+  | 'CONGE'
+  | 'FERIE';
+
+export const STATUT_PRESENCE_OPTIONS: { label: string; value: StatutPresenceType }[] = [
+  { label: 'Présent', value: 'PRESENT' },
+  { label: 'Absent', value: 'ABSENT' },
+  { label: 'En retard', value: 'RETARD' },
+  { label: 'Demi-journée', value: 'DEMI_JOURNEE' },
+  { label: 'En congé', value: 'CONGE' },
+  { label: 'Jour férié', value: 'FERIE' },
+];
+
 export interface PresenceDTO {
   id: number;
+  // Champs à plat renvoyés par le backend
+  employeId?: number | null;
+  nomCompletEmploye?: string | null;
+  matriculeEmploye?: string | null;
+  statut?: StatutPresenceType;
+  statutLabel?: string;
+  notes?: string | null;
   date?: string;
   heureArrivee?: string;
   heureDepart?: string;
-  employe?: EmployeRef | null;
   casa?: CasaRef | null;
 }
 
@@ -174,7 +222,9 @@ export interface PresenceRequest {
   date?: string;
   heureArrivee?: string;
   heureDepart?: string;
-  employe?: { id: number };
+  employeId?: number;
+  statut?: StatutPresenceType;
+  notes?: string;
 }
 
 export interface FichePaieDTO {

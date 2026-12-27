@@ -57,8 +57,11 @@ export const tenantService = {
     },
 
     // Créer une organisation (POST /casa)
-    create: (casaDTO: Partial<CasaDTO>): Promise<CasaDTO> => {
-        return apiService.post<CasaDTO>(CASA_ENDPOINT, casaDTO);
+    create: (casaDTO: Partial<CasaDTO>, typePlan: string = 'TRIAL'): Promise<CasaDTO> => {
+        return apiService.post<CasaDTO>(
+            `${CASA_ENDPOINT}?typePlan=${encodeURIComponent(typePlan)}`,
+            casaDTO
+        );
     },
 
     /*
@@ -124,7 +127,7 @@ export const tenantService = {
         return apiService.getBlob(`${CASA_ENDPOINT}/${id}/logo`);
     },
 
-    // Récupérer les stats (le backend renvoie des clés « status_* » et « plan_* »)
+    // Récupérer les stats
     getStats: (): Promise<Record<string, number>> => {
         return apiService.get<Record<string, number>>(STATS_ENDPOINT);
     },

@@ -9,6 +9,7 @@ import { Plus, Edit2, Trash2 } from 'lucide-react';
 
 import { useCasa } from '../../../contexts/CasaContext.tsx';
 import { useToast } from '../../../contexts/ToastContext.tsx';
+import { useAuth } from '../../../contexts/AuthContext.tsx';
 
 import NoCasaWarning from '../../../components/NoCasaWarning.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
@@ -30,6 +31,8 @@ import { getApiErrorMessage } from '../../../utils/apiError';
 const Entrepots: React.FC = () => {
   const { casaId } = useCasa();
   const toast = useToast();
+  const { user } = useAuth();
+  const sansEntreprise = user?.superAdmin === true && casaId == null;
 
   const [entrepots, setEntrepots] = useState<EntrepotDTO[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -79,8 +82,13 @@ const Entrepots: React.FC = () => {
   }, [toast]);
 
   useEffect(() => {
+    // Superadmin sans entreprise choisie : le serveur refuserait la demande (409).
+    if (sansEntreprise) {
+      setEntrepots([]);
+      return;
+    }
     loadEntrepots();
-  }, [loadEntrepots, casaId]);
+  }, [loadEntrepots, casaId, sansEntreprise]);
 
   // ============================================================
   // FORMULAIRE

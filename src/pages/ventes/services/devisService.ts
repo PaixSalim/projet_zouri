@@ -26,7 +26,7 @@ export const devisService = {
   },
 
   async convertirEnVente(id: number): Promise<VenteDTO> {
-    return apiService.get<VenteDTO>(`${ENDPOINT}/${id}`);
+    return apiService.post<VenteDTO>(`${ENDPOINT}/${id}/convertir`, null);
   },
 
   async delete(id: number): Promise<void> {

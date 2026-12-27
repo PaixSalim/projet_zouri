@@ -6,6 +6,11 @@ import Form from '../../../components/Form.tsx';
 import ConfirmDialog from '../../../components/ConfirmDialog.tsx';
 import devisService from '../services/devisService';
 import clientService from '../services/clientService';
+import { produitService } from '../../stocks/services/produitService';
+import LignesProduitsEditor, {
+  type LigneProduitForm,
+} from '../../../components/LignesProduitsEditor.tsx';
+import type { ProduitDTO } from '../../stocks/types/produit';
 import {
   STATUT_DEVIS_LABELS,
   type ClientDTO,
@@ -20,6 +25,7 @@ interface DevisFormData {
   id?: number;
   clientId: number;
   dateExpiration: string;
+  lignes: LigneProduitForm[];
 }
 
 const usdCurrency = (value: unknown): string =>
@@ -33,6 +39,7 @@ const Devis: React.FC = () => {
 
   const [devisList, setDevisList] = useState<DevisDTO[]>([]);
   const [clients, setClients] = useState<ClientDTO[]>([]);
+  const [produits, setProduits] = useState<ProduitDTO[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingClients, setLoadingClients] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -78,6 +85,10 @@ const Devis: React.FC = () => {
   useEffect(() => {
     loadDevis();
     loadClients();
+    produitService
+      .findAllProduits()
+      .then((data) => setProduits(data || []))
+      .catch(() => setProduits([]));
   }, [loadDevis, loadClients]);
 
   const handleCreate = useCallback((): void => {
@@ -90,16 +101,15 @@ const Devis: React.FC = () => {
       toast.error('Seuls les devis brouillon peuvent être modifiés');
       return;
     }
-    if ((devis.ligneDevisDTOS?.length ?? 0) > 0) {
-      toast.error(
-        'Impossible de modifier ici un devis avec lignes — convertissez-le en vente'
-      );
-      return;
-    }
     setEditing({
       id: devis.id,
       clientId: devis.clientDTO?.id ?? 0,
       dateExpiration: devis.dateExpiration ?? '',
+      lignes: (devis.ligneDevisDTOS ?? []).map((l) => ({
+        produitId: l.produit?.id ?? 0,
+        quantite: Number(l.quantite ?? 0),
+        prixUnitaire: Number(l.prixUnitaire ?? 0),
+      })),
     });
     setShowForm(true);
   }, [toast]);
@@ -160,21 +170,30 @@ const Devis: React.FC = () => {
 
       try {
         setSubmitting(true);
-        if (editing?.id) {
-          await devisService.update(editing.id, {
-            dateExpiration,
+        if (!clientId) {
+          toast.error('Sélectionnez un client');
+          return;
+        }
+        const lignes = ((data.lignes as LigneProduitForm[] | undefined) ?? [])
+          .filter((l) => l.produitId && l.quantite > 0)
+          .map((l) => {
+            const p = produits.find((x) => x.id === l.produitId);
+            return {
+              produitId: l.produitId,
+              quantite: l.quantite,
+              prixUnitaire: Number(l.prixUnitaire ?? p?.prixHt ?? 0),
+              tauxTva: Number(p?.tauxTva ?? 0),
+            };
           });
+        if (lignes.length === 0) {
+          toast.error('Ajoutez au moins un produit au devis');
+          return;
+        }
+        const request: DevisCreateRequest = { clientId, dateExpiration, lignes };
+        if (editing?.id) {
+          await devisService.update(editing.id, request);
           toast.success('Devis mis à jour');
         } else {
-          if (!clientId) {
-            toast.error('Sélectionnez un client');
-            return;
-          }
-          const request: DevisCreateRequest = {
-            clientDTO: { id: clientId },
-            dateCreation: new Date().toISOString().slice(0, 19),
-            dateExpiration,
-          };
           await devisService.create(request);
           toast.success('Devis créé');
         }
@@ -188,7 +207,7 @@ const Devis: React.FC = () => {
         setSubmitting(false);
       }
     },
-    [editing, loadDevis, toast]
+    [editing, loadDevis, produits, toast]
   );
 
   const handleFormCancel = useCallback((): void => {
@@ -233,8 +252,23 @@ const Devis: React.FC = () => {
         type: 'date',
         required: false,
       },
+      {
+        name: 'lignes',
+        label: 'Produits proposés',
+        type: 'custom',
+        required: true,
+        fullWidth: true,
+        render: (props: { value: unknown; onChange: (value: unknown) => void }) => (
+          <LignesProduitsEditor
+            produits={produits}
+            value={props.value}
+            onChange={props.onChange}
+            prixEditable
+          />
+        ),
+      },
     ],
-    [clients, editing?.id, loadingClients]
+    [clients, editing?.id, loadingClients, produits]
   );
 
   const columns: Column<DevisDTO>[] = useMemo(
@@ -316,7 +350,7 @@ const Devis: React.FC = () => {
             title={editing ? 'Modifier le devis' : 'Ajouter un devis'}
             fields={formFields}
             initialData={
-              (editing || { clientId: 0, dateExpiration: '' }) as Record<string, unknown>
+              (editing || { clientId: 0, dateExpiration: '', lignes: [] }) as Record<string, unknown>
             }
             onSubmit={handleFormSubmit}
             onCancel={handleFormCancel}

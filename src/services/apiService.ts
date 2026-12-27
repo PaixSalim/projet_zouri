@@ -54,7 +54,7 @@ apiClient.interceptors.request.use(
         }
 
         const casaId = getTenantCasaId();
-        if (casaId != null) {
+        if (casaId != null && !config.headers['X-Casa-ID']) {
             config.headers['X-Casa-ID'] = String(casaId);
         }
 

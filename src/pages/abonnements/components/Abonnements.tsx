@@ -279,8 +279,8 @@ const Abonnements: React.FC = () => {
         key: 'prixPeriode',
         title: 'Prix',
         width: '90px',
-        render: (value: unknown) =>
-          value !== undefined && value !== null ? `${value} €` : '-',
+        render: (value: unknown, item: { devise?: string }) =>
+          value !== undefined && value !== null ? `${value} ${item.devise || 'XOF'}` : '-',
       },
       {
         key: 'prochaineDateFacturation',
@@ -348,7 +348,7 @@ const Abonnements: React.FC = () => {
             <div className="text-base text-slate-500 mt-1">Période d'essai</div>
           </div>
           <div className="box p-5">
-            <div className="text-3xl font-bold leading-8 text-theme-9">{stats.revenuMensuel} €</div>
+            <div className="text-3xl font-bold leading-8 text-theme-9">{stats.revenuMensuel} F CFA</div>
             <div className="text-base text-slate-500 mt-1">Revenu mensuel (est.)</div>
           </div>
         </div>
@@ -480,7 +480,7 @@ const Abonnements: React.FC = () => {
                   <option value={0}>Sélectionnez un plan...</option>
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nom} — {p.prixMensuel ?? 0} {p.devise || 'EUR'}/mois
+                      {p.nom} — {p.prixMensuel ?? 0} {p.devise || 'XOF'}/mois
                     </option>
                   ))}
                 </select>
@@ -563,7 +563,7 @@ const Abonnements: React.FC = () => {
                   <option value={0}>Sélectionnez un plan...</option>
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nom} — {p.prixMensuel ?? 0} {p.devise || 'EUR'}/mois
+                      {p.nom} — {p.prixMensuel ?? 0} {p.devise || 'XOF'}/mois
                     </option>
                   ))}
                 </select>
@@ -658,7 +658,7 @@ const Abonnements: React.FC = () => {
                   <div className="p-3 bg-gray-50 rounded-lg">
                     <p className="text-xs text-gray-500">Prix / période</p>
                     <p className="text-sm font-semibold text-gray-800">
-                      {detail.prixPeriode ?? 0} {detail.devise || 'EUR'}
+                      {detail.prixPeriode ?? 0} {detail.devise || 'XOF'}
                     </p>
                   </div>
                   <div className="p-3 bg-gray-50 rounded-lg">
@@ -709,19 +709,19 @@ const Abonnements: React.FC = () => {
                   <div className="p-4 bg-blue-50 rounded-xl text-center">
                     <p className="text-xs text-gray-500 mb-1">Total facturé</p>
                     <p className="text-2xl font-bold text-blue-700">
-                      {detail.totalFacture ?? 0} {detail.devise || 'EUR'}
+                      {detail.totalFacture ?? 0} {detail.devise || 'XOF'}
                     </p>
                   </div>
                   <div className="p-4 bg-green-50 rounded-xl text-center">
                     <p className="text-xs text-gray-500 mb-1">Total payé</p>
                     <p className="text-2xl font-bold text-green-700">
-                      {detail.totalPaye ?? 0} {detail.devise || 'EUR'}
+                      {detail.totalPaye ?? 0} {detail.devise || 'XOF'}
                     </p>
                   </div>
                   <div className="p-4 bg-orange-50 rounded-xl text-center">
                     <p className="text-xs text-gray-500 mb-1">Solde restant</p>
                     <p className="text-2xl font-bold text-orange-700">
-                      {detail.soldeRestant ?? 0} {detail.devise || 'EUR'}
+                      {detail.soldeRestant ?? 0} {detail.devise || 'XOF'}
                     </p>
                   </div>
                 </div>
@@ -814,7 +814,7 @@ const Abonnements: React.FC = () => {
                         >
                           <span className="font-medium">{f.numero ?? `#${f.id}`}</span>
                           <span className="font-semibold">
-                            {f.montantTTC ?? 0} {f.devise || 'EUR'}
+                            {f.montantTTC ?? 0} {f.devise || 'XOF'}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded text-xs font-medium ${

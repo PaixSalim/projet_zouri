@@ -192,7 +192,7 @@ export const useUsers = (
 
             const validated =
                 utilisateurCreateSchema.parse(
-                    formData
+                    { ...formData, tel: formData.telephone }
                 );
 
             const request: UtilisateurCreateRequest = {
@@ -242,7 +242,7 @@ export const useUsers = (
 
             const validated =
                 utilisateurUpdateSchema.parse(
-                    formData
+                    { ...formData, tel: formData.telephone }
                 );
 
             const request: UtilisateurUpdateRequest = {

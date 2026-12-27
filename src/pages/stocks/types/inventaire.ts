@@ -2,7 +2,12 @@
 export interface LigneInventaireDTO {
   id: number;
   produitId?: number;
+  produitCode?: string;
   produitLibelle?: string;
+  locationId?: number | null;
+  locationNom?: string | null;
+  lotId?: number | null;
+  lotNumero?: string | null;
   quantiteSysteme?: number;
   quantiteReelle?: number | null;
   ecart?: number | null;
@@ -22,6 +27,14 @@ export interface InventaireDTO {
   entrepotNom?: string | null;
   lignes?: LigneInventaireDTO[];
   nombreLignes?: number;
+}
+
+// Forme attendue par le backend (LigneInventaireSaisieRequest.java)
+export interface LigneInventaireSaisieRequest {
+  produitId?: number;
+  locationId?: number | null;
+  lotId?: number | null;
+  quantiteReelle: number;
 }
 
 // Forme attendue par le backend (InventaireCreateRequest.java)
